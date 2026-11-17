@@ -266,12 +266,12 @@ export const HOLZ_TORRAHMEN_VARIANTS = {
 // ─── HOLZ-BETON PLATTENKLOBEN ────────────────────────────────────────────────
 // 1 set per tor order
 
-export const HOLZ_PLATTENKLOBEN_VARIANT_ID = '54982867321096'
+export const HOLZ_PLATTENKLOBEN_VARIANT_ID = '54982867124488' // Holz-Beton Plattenkloben
 
 // ─── BEFESTIGUNGSSET EDELSTAHL ───────────────────────────────────────────────
 // 1 set per Sichtschutz section
 
-export const HOLZ_BEFESTIGUNGSSET_VARIANT_ID = '54982867124488'
+export const HOLZ_BEFESTIGUNGSSET_VARIANT_ID = '54982867321096' // Holz-Beton Befestigungsset Edelstahl
 
 // ─── FARBE (Betonzaun coating) ───────────────────────────────────────────────
 // 1 bucket per 10m of fence length (ceil)
