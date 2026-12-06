@@ -268,6 +268,16 @@ export function addComment(taskId, input, source = 'web') {
   return getDb().prepare('SELECT * FROM comments WHERE id = ?').get(lastInsertRowid)
 }
 
+export function updateComment(id, input) {
+  const c = getDb().prepare('SELECT * FROM comments WHERE id = ?').get(Number(id))
+  need(c, `Comment ${id} not found`)
+  const body = str(input.body, 5000)
+  need(body, 'body is required')
+  getDb().prepare('UPDATE comments SET body = ? WHERE id = ?').run(body, c.id)
+  touchTask(c.task_id)
+  return getDb().prepare('SELECT * FROM comments WHERE id = ?').get(c.id)
+}
+
 export function deleteComment(id) {
   const r = getDb().prepare('DELETE FROM comments WHERE id = ?').run(Number(id))
   need(r.changes, `Comment ${id} not found`)

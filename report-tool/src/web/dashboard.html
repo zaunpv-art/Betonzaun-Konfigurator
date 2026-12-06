@@ -198,7 +198,18 @@
   .comment .who b { color: var(--ink); }
   .comment p { margin: 2px 0 0; white-space: pre-wrap; }
   .comment.claude { border-left: 3px solid var(--accent); }
-  .addcomment { display: flex; gap: 6px; }
+  .addcomment { display: flex; gap: 6px; align-items: flex-start; }
+  .addcomment .cside { display: grid; gap: 6px; }
+  .addcomment .cside select { font-size: 12px; padding: 4px 6px; max-width: 170px; }
+  .cardops { display: flex; gap: 6px; flex-wrap: wrap; }
+  .editform { display: grid; gap: 6px; margin: 4px 0; }
+  .editform input, .editform textarea { width: 100%; }
+  .editform .row button { font-size: 12px; padding: 4px 10px; }
+  ol.steps li.editing { grid-template-columns: 0 1fr 0; }
+  .comment .cops { float: right; display: inline-flex; gap: 2px; opacity: .4; }
+  .comment:hover .cops, .comment:focus-within .cops { opacity: 1; }
+  .comment .cops button { font-size: 10px; padding: 0 6px; border-color: var(--line); }
+  .desc.muted { color: var(--muted); font-style: italic; }
   .addcomment textarea { min-height: 38px; }
   .projops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
   .projops button, .projops select { font-size: 12px; padding: 4px 10px; }
@@ -349,7 +360,7 @@
 <!-- ═══════════════ New project ═══════════════ -->
 <dialog id="projDialog">
   <form method="dialog" id="projForm">
-    <div class="dh"><h2>New project</h2><button type="button" id="dlgClose">✕</button></div>
+    <div class="dh"><h2 id="dlgTitle">New project</h2><button type="button" id="dlgClose">✕</button></div>
     <div class="db">
       <label>Title <input name="title" required placeholder="e.g. Betonzaun Product Catalogue 2027"></label>
       <div class="grid3">
@@ -359,7 +370,8 @@
         <label>Due <input type="date" name="due_date"></label>
       </div>
       <label>Description / goal <textarea name="description" placeholder="What is it about, what is the result?"></textarea></label>
-      <div class="sect" style="margin:6px 0 0">Steps – in the order they are done</div>
+      <div id="stepSection">
+      <div class="sect" style="margin:6px 0 0">Steps – in the order they are done (optional, you can add them later)</div>
       <div class="helpers">
         <button type="button" class="dark" id="claudeBtn">✨ Break down with Claude</button>
         <select id="templatePick"><option value="">… or choose a template</option></select>
@@ -367,6 +379,8 @@
       </div>
       <div class="steprows" id="stepRows"></div>
       <div><button type="button" id="addRow">+ Step</button></div>
+      </div>
+      <p class="hint" id="editHint" hidden>Steps and comments are edited directly in the project card.</p>
     </div>
     <div class="df">
       <button type="button" id="dlgCancel">Cancel</button>
@@ -557,21 +571,31 @@ function projectCard(t) {
     <div class="bar" role="progressbar" aria-valuenow="${p.percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.percent}%"></i></div>
     <div class="prog"><span><b>${p.percent} %</b> · ${p.done}/${p.total} steps</span>
       <span>${t.status !== 'done' && p.next_step ? 'Next: ' + esc(p.next_step) : ''}</span></div>
-    <button class="toggle" data-act="toggle">${isOpen ? 'Close ▲' : 'Steps & comments ▼'}</button>
+    <div class="cardops">
+      <button class="toggle" data-act="toggle">${isOpen ? 'Close ▲' : 'Steps & comments ▼'}</button>
+      <button class="toggle" data-act="edit" title="Rename, change description, company, topic, owner, due date">✎ Edit</button>
+    </div>
     ${isOpen ? projectDetails(t) : ''}
   </article>`
 }
 
 function projectDetails(t) {
-  const steps = t.subtasks.map((s, i) => `<li class="${s.status}" data-step="${s.id}">
+  const steps = t.subtasks.map((s, i) => editing.step === s.id ? `<li class="${s.status} editing" data-step="${s.id}">
+      <span></span>
+      <form class="editform" data-act="savestep">
+        <input name="title" value="${esc(s.title)}" required aria-label="Step title">
+        <input name="note" value="${esc(s.note)}" placeholder="Note (optional)" aria-label="Step note">
+        <div class="row"><button class="primary">Save</button><button type="button" data-act="canceledit">Cancel</button></div>
+      </form><span></span>
+    </li>` : `<li class="${s.status}" data-step="${s.id}">
       <button class="chk" data-act="check" title="${s.status === 'done' ? 'Reopen' : 'Done'}" aria-label="Step ${i + 1} done">${s.status === 'done' ? '✓' : ''}</button>
       <div><div class="tt">${esc(s.title)}${s.status === 'in_progress' || s.status === 'blocked' ? ` <span class="st ${s.status}">${STEP_LABEL[s.status]}</span>` : ''}</div>
         ${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}</div>
       <div class="ops">
         <select data-act="stepstatus" aria-label="Status">${Object.entries(STEP_LABEL).map(([v, l]) => `<option value="${v}" ${v === s.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <button data-act="stepnote" title="Note">✎</button>
-        <button data-act="up" title="Nach oben" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button data-act="down" title="Nach unten" ${i === t.subtasks.length - 1 ? 'disabled' : ''}>↓</button>
+        <button data-act="editstep" title="Rename / note">✎</button>
+        <button data-act="up" title="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button data-act="down" title="Move down" ${i === t.subtasks.length - 1 ? 'disabled' : ''}>↓</button>
         <button data-act="delstep" title="Delete">×</button>
       </div>
     </li>`).join('')
@@ -579,25 +603,37 @@ function projectDetails(t) {
     const step = c.subtask_id && t.subtasks.find((s) => s.id === c.subtask_id)
     return `<div class="comment ${c.source === 'claude' ? 'claude' : ''}">
       <div class="who"><b>${esc(c.author || 'Unknown')}</b> · ${new Date(c.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}${step ? ` · on "${esc(step.title)}"` : ''}
-        <button data-act="delcomment" data-id="${c.id}" style="font-size:10px;padding:0 6px;border-color:var(--line);margin-left:4px">×</button></div>
-      <p>${esc(c.body)}</p></div>`
+        <span class="cops"><button data-act="editcomment" data-id="${c.id}" title="Edit">✎</button><button data-act="delcomment" data-id="${c.id}" title="Delete">×</button></span></div>
+      ${editing.comment === c.id
+        ? `<form class="editform" data-act="savecomment" data-id="${c.id}"><textarea name="body" required>${esc(c.body)}</textarea>
+            <div class="row"><button class="primary">Save</button><button type="button" data-act="canceledit">Cancel</button></div></form>`
+        : `<p>${esc(c.body)}</p>`}</div>`
   }).join('')
   return `<div class="details">
-    ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
+    ${t.description ? `<div class="desc">${esc(t.description)}</div>` : '<div class="desc muted">No description yet – add one with ✎ Edit.</div>'}
     <ol class="steps">${steps || '<li><span></span><span class="muted">No steps yet.</span><span></span></li>'}</ol>
     <form class="addstep" data-act="addstep"><input name="title" placeholder="Add step …" required><button>+</button></form>
     <div class="sect">Comments</div>
     ${comments || '<p class="muted" style="font-size:13px;margin:0 0 6px">No comments yet.</p>'}
-    <form class="addcomment" data-act="addcomment"><textarea name="body" placeholder="Comment …" required></textarea><button class="dark">Send</button></form>
+    <form class="addcomment" data-act="addcomment">
+      <textarea name="body" placeholder="Comment …" required></textarea>
+      <div class="cside">
+        ${t.subtasks.length ? `<select name="subtask_id" aria-label="Comment on"><option value="">whole project</option>${t.subtasks.map((s, i) => `<option value="${s.id}">step ${i + 1}: ${esc(s.title.slice(0, 40))}</option>`).join('')}</select>` : ''}
+        <button class="dark">Send</button>
+      </div>
+    </form>
     <div class="projops">
       <select data-act="taskstatus" aria-label="Project status">${Object.entries(STATUS_LABEL).map(([v, l]) => `<option value="${v}" ${v === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button data-act="edit">Edit</button>
       <button data-act="deltask">Delete project</button>
     </div>
   </div>`
 }
 
 const findTask = (id) => tasks.find((t) => t.id === Number(id))
+let editing = {} // { step: id } or { comment: id } while editing inline
+function focusEdit(taskId) {
+  document.querySelector(`[data-task="${taskId}"] .editform input, [data-task="${taskId}"] .editform textarea`)?.focus()
+}
 function replaceTask(updated) {
   const i = tasks.findIndex((t) => t.id === updated.id)
   if (i >= 0) tasks[i] = { ...tasks[i], ...updated }
@@ -616,19 +652,13 @@ $('projectList').addEventListener('click', async (e) => {
         const s = t.subtasks.find((x) => x.id === Number(stepId))
         return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { status: s.status === 'done' ? 'open' : 'done' }))
       }
-      case 'stepnote': {
-        const s = t.subtasks.find((x) => x.id === Number(stepId))
-        const note = prompt('Note on this step:', s.note); if (note === null) return
-        return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { note }))
-      }
+      case 'editstep': editing = { step: Number(stepId) }; renderProjects(); return focusEdit(id)
+      case 'editcomment': editing = { comment: Number(btn.dataset.id) }; renderProjects(); return focusEdit(id)
+      case 'canceledit': editing = {}; return renderProjects()
       case 'up': case 'down': return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { move: btn.dataset.act }))
       case 'delstep': if (!confirm('Delete step?')) return; return replaceTask(await api('DELETE', `api/subtasks/${stepId}`))
       case 'delcomment': if (!confirm('Delete comment?')) return; await api('DELETE', `api/comments/${btn.dataset.id}`); return loadProjects()
-      case 'edit': {
-        const title = prompt('Title:', t.title); if (title === null) return
-        const description = prompt('Description:', t.description); if (description === null) return
-        return replaceTask(await api('PATCH', `api/tasks/${id}`, { title, description }))
-      }
+      case 'edit': return openDialog(t)
       case 'deltask': if (!confirm(`Delete project "${t.title}" with all its steps?`)) return; await api('DELETE', `api/tasks/${id}`); return loadProjects()
     }
   } catch (err) { fail(err) }
@@ -653,7 +683,16 @@ $('projectList').addEventListener('submit', async (e) => {
     if (form.dataset.act === 'addstep') {
       replaceTask(await api('POST', `api/tasks/${id}/subtasks`, { subtasks: [{ title: form.title.value }] }))
     } else if (form.dataset.act === 'addcomment') {
-      await api('POST', `api/tasks/${id}/comments`, { body: form.body.value, author: author() })
+      const subtask_id = form.subtask_id?.value ? Number(form.subtask_id.value) : undefined
+      await api('POST', `api/tasks/${id}/comments`, { body: form.body.value, author: author(), subtask_id })
+      await loadProjects()
+    } else if (form.dataset.act === 'savestep') {
+      const stepId = form.closest('[data-step]').dataset.step
+      editing = {}
+      replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { title: form.title.value, note: form.note.value }))
+    } else if (form.dataset.act === 'savecomment') {
+      await api('PATCH', `api/comments/${form.dataset.id}`, { body: form.body.value })
+      editing = {}
       await loadProjects()
     }
   } catch (err) { fail(err) }
@@ -721,14 +760,32 @@ $('claudeBtn').onclick = async () => {
   finally { btn.disabled = !claudeReady; btn.textContent = '✨ Break down with Claude' }
 }
 
-$('newProjectBtn').onclick = () => {
-  $('projForm').reset()
-  if (filters.company) $('fCompany').value = filters.company
-  $('fOwner').value = localStorage.getItem('reportAuthor') || ''
-  setSteps([])
+// One dialog for "New project" and "Edit project"
+let editingTask = null
+function openDialog(t = null) {
+  editingTask = t
+  const f = $('projForm')
+  f.reset()
+  $('dlgTitle').textContent = t ? 'Edit project' : 'New project'
+  $('dlgSave').textContent = t ? 'Save changes' : 'Create project'
+  $('stepSection').hidden = Boolean(t)
+  $('editHint').hidden = !t
+  if (t) {
+    f.title.value = t.title
+    f.company.value = t.company || ''
+    f.topic.value = t.topic || ''
+    f.owner.value = t.owner || ''
+    f.due_date.value = t.due_date || ''
+    f.description.value = t.description || ''
+  } else {
+    if (filters.company) $('fCompany').value = filters.company
+    $('fOwner').value = localStorage.getItem('reportAuthor') || ''
+    setSteps([])
+  }
   dlg.showModal()
-  $('projForm').title.focus()
+  f.title.focus()
 }
+$('newProjectBtn').onclick = () => openDialog()
 $('dlgClose').onclick = $('dlgCancel').onclick = () => dlg.close()
 
 $('projForm').addEventListener('submit', async (e) => {
@@ -738,8 +795,13 @@ $('projForm').addEventListener('submit', async (e) => {
     .map((r) => ({ title: r.querySelector('.title').value.trim(), note: r.querySelector('.note').value.trim() }))
     .filter((s) => s.title)
   const body = Object.fromEntries(new FormData(f))
-  for (const k in body) if (body[k] === '') delete body[k]
   try {
+    if (editingTask) {
+      // Empty fields clear the value (e.g. remove a due date)
+      const updated = await api('PATCH', `api/tasks/${editingTask.id}`, { ...body, due_date: body.due_date || null })
+      dlg.close(); replaceTask(updated); toast('Saved'); return
+    }
+    for (const k in body) if (body[k] === '') delete body[k]
     const task = await api('POST', 'api/tasks', { ...body, subtasks })
     dlg.close(); open.add(task.id); saveOpen()
     toast('Project created'); loadProjects()

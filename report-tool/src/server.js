@@ -177,6 +177,7 @@ async function route(req, res) {
     if (kind === 'tasks' && m === 'GET') return send(res, 200, service.getTask(id))
     if (kind === 'tasks' && m === 'PATCH') return send(res, 200, service.updateTask(id, await readBody(req), src))
     if (kind === 'subtasks' && m === 'PATCH') return send(res, 200, service.updateSubtask(id, await readBody(req), src))
+    if (kind === 'comments' && m === 'PATCH') return send(res, 200, service.updateComment(id, await readBody(req)))
     if (m === 'DELETE') {
       const del = {
         tasks: service.deleteTask, updates: service.deleteUpdate, costs: service.deleteCost,

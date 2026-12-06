@@ -64,9 +64,6 @@ content/SEO, newsletters, legal). Edit them freely.
 which you can edit before saving) or a template. Through the Claude connector
 Claude always splits a new task itself, no key needed for that.
 
-`npm run import-history` loads the past invoice work (`src/data/history.json`) as
-finished projects, so the board starts with a record of what was done. Their
-completion date is unknown, so they don't count as "done this week".
 
 ## Where the numbers come from
 
@@ -111,7 +108,7 @@ service and is plugged in one of these ways (pick what fits the intranet):
 | GET/PATCH/DELETE | `/api/tasks/:id` | `PATCH {status?, note?, …}` – each change is logged with its source |
 | POST | `/api/tasks/:id/subtasks` | `{subtasks: [{title, note}], position?}` add steps |
 | PATCH/DELETE | `/api/subtasks/:id` | `{status?, note?, title?, move?: "up"\|"down", position?}` |
-| POST | `/api/tasks/:id/comments` | `{body, author?, subtask_id?}`; `DELETE /api/comments/:id` |
+| POST | `/api/tasks/:id/comments` | `{body, author?, subtask_id?}`; `PATCH /api/comments/:id {body}`, `DELETE /api/comments/:id` |
 | GET | `/api/catalog` | companies, topics, step templates |
 | POST | `/api/breakdown` | `{title, description?, company?}` → steps proposed by Claude |
 | GET/POST | `/api/updates` | notes/reports `{company, kind, channel, title, body, data, period_start}` (`?company=&week=`) |

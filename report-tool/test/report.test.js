@@ -253,6 +253,8 @@ test('projects: steps drive progress and status, reorder, comments', () => {
   assert.equal(c.author, 'Fabian')
   assert.equal(svc.getTask(t.id).comments.length, 1)
   assert.throws(() => svc.addComment(t.id, { body: '' }), /body is required/)
+  assert.equal(svc.updateComment(c.id, { body: 'Use the mosaic motif on the cover' }).body, 'Use the mosaic motif on the cover')
+  assert.throws(() => svc.updateComment(c.id, { body: ' ' }), /body is required/)
   assert.throws(() => svc.createTask({ title: 'x', company: 'acme' }), /company must be/)
 
   assert.ok(svc.listTasks({ company: 'betonzaun' }).some((x) => x.id === t.id))
