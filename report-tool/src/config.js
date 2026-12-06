@@ -1,7 +1,7 @@
 /**
  * All settings come from environment variables (or a .env file next to
  * package.json). Every data source is optional: a source without credentials
- * is reported as "nicht verbunden" and the report falls back to what Claude or
+ * is reported as "not connected" and the report falls back to what Claude or
  * a person entered by hand.
  */
 import { existsSync } from 'node:fs'

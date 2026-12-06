@@ -16,25 +16,25 @@ export const breakdownAvailable = () => Boolean(process.env.ANTHROPIC_API_KEY ||
 const Plan = z.object({
   topic: z.enum(Object.keys(TOPICS)),
   subtasks: z.array(z.object({
-    title: z.string().describe('Kurzer Arbeitsschritt im Imperativ/Nominalstil, max. 80 Zeichen'),
-    note: z.string().describe('Optional: ein Satz, worauf zu achten ist; sonst leer'),
+    title: z.string().describe('Short work step in imperative form, max. 80 characters'),
+    note: z.string().describe('Optional: one sentence on what to watch out for; otherwise empty'),
   })),
 })
 
 // Stable system prompt (no dates or per-request text) so it can be cached
-const SYSTEM = `Du planst Projekte für eine Marketing- und E-Commerce-Mitarbeiterin, die für zwei Firmen arbeitet:
-- Wattstone GmbH (wattstone.de): Photovoltaik als Zaun, Wand und Balkon – ZaunPV, WandPV, BalkonPV, Flachdach-Ballastsysteme. Shopify-Shop mit Konfigurator.
-- Betonga GmbH (betonzaun.de, Marke Betonzaun.de): Betonzäune und Holz-Beton-Zäune mit Montage. Shopify-Shop mit Zaun-Konfigurator.
-Typische Arbeit: Konfigurator- und Shop-Entwicklung, Landingpages, Aktionen wie Black Week, Meta- und Google-Anzeigen, Renderings und technische Zeichnungen, Infografiken, SEO-Analysen und Texte, Klaviyo-Newsletter, Datenschutz/Recht.
+const SYSTEM = `You plan projects for a marketing and e-commerce specialist who works for two German companies:
+- Wattstone GmbH (wattstone.de): solar PV as fence, wall and balcony – ZaunPV, WandPV, BalkonPV, flat-roof ballast systems. Shopify shop with configurator.
+- Betonga GmbH (betonzaun.de, brand Betonzaun.de): concrete fences and wood-concrete fences with installation. Shopify shop with fence configurator.
+Typical work: configurator and shop development, landing pages, promotions like Black Week, Meta and Google ads, renderings and technical drawings, infographics, SEO analysis and copy, Klaviyo newsletters, privacy/legal.
 
-Zerlege die Aufgabe in die Schritte, die wirklich nötig sind, um das Ziel zu erreichen:
-- in der logisch richtigen Reihenfolge (Klärung und Material zuerst, dann Umsetzung, dann Prüfung, Review/Freigabe durch alle Beteiligten, Veröffentlichen bzw. Druck/Upload, ggf. Auswertung),
-- 5 bis 14 Schritte, jeder ein konkretes, abhakbares Arbeitspaket,
-- passend zur Firma und zum Thema, ohne Allgemeinplätze,
-- auf Deutsch.
-Wähle außerdem das passende Thema (topic).
+Break the task into the steps that are really needed to reach the goal:
+- in the logical order (clarification and material first, then execution, then checking, review/sign-off by everyone involved, publishing or print/upload, evaluation if relevant),
+- 5 to 14 steps, each a concrete work package that can be ticked off,
+- specific to the company and topic, no generic filler,
+- in English (keep German product and brand names as they are).
+Also choose the matching topic.
 
-Beispiele für typische Abläufe:
+Examples of typical sequences:
 ${Object.values(TEMPLATES).map((t) => `${t.label}: ${t.steps.join(' → ')}`).join('\n')}`
 
 let client
@@ -42,9 +42,9 @@ let client
 export const setClient = (c) => { client = c }
 
 export async function breakdownTask({ title, description = '', company = '' }) {
-  if (!client && !breakdownAvailable()) throw new Error('Claude ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt)')
+  if (!client && !breakdownAvailable()) throw new Error('Claude is not set up (ANTHROPIC_API_KEY missing)')
   client ??= new Anthropic()
-  const firm = COMPANIES[normalizeCompany(company)]?.label ?? 'nicht angegeben'
+  const firm = COMPANIES[normalizeCompany(company)]?.label ?? 'not specified'
   const response = await client.beta.messages.parse({
     model: config.claudeModel,
     max_tokens: 16000,
@@ -54,11 +54,11 @@ export async function breakdownTask({ title, description = '', company = '' }) {
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     messages: [{
       role: 'user',
-      content: `Firma: ${firm}\nAufgabe: ${title}${description ? `\nBeschreibung: ${description}` : ''}`,
+      content: `Company: ${firm}\nTask: ${title}${description ? `\nDescription: ${description}` : ''}`,
     }],
   })
-  if (response.stop_reason === 'refusal') throw new Error('Claude hat die Anfrage abgelehnt')
-  if (!response.parsed_output) throw new Error('Claude hat keinen gültigen Plan geliefert')
+  if (response.stop_reason === 'refusal') throw new Error('Claude declined the request')
+  if (!response.parsed_output) throw new Error('Claude returned no valid plan')
   const plan = response.parsed_output
   return {
     topic: plan.topic,

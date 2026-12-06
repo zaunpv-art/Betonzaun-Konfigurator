@@ -1,4 +1,6 @@
-# Report-Tool (Wochenbericht + Aufgaben + Claude-Connector)
+# Report tool (weekly report + tasks + Claude connector)
+
+Everything – dashboard, e-mails, step templates, what Claude writes – is in English.
 
 Small, self-contained service for the company intranet:
 
@@ -7,14 +9,14 @@ Small, self-contained service for the company intranet:
   `bm@betonga.de` in the betonzaun.de look. Each has its own shop sales, ad
   spend per channel, other costs, ROAS, cost per order, week-over-week change,
   further figures, notes, and the company's projects (plus those for both).
-- **Projects** for both companies (Wattstone GmbH – wattstone.de, Betonga GmbH – betonzaun.de), each on its own tab in its website's colours, plus an "Alle" tab in neutral colours, grouped by topic.
+- **Projects** for both companies (Wattstone GmbH – wattstone.de, Betonga GmbH – betonzaun.de), each on its own tab in its website's colours, plus an "All" tab in neutral colours, grouped by topic.
   Every project is split into ordered steps; the progress bar is the share of
   steps done. Steps can be ticked off, reordered, noted and commented on. The
-  project status follows the steps (first step done → "In Arbeit", all done →
-  "Erledigt"; "Blockiert" is set by hand with a reason).
-- **Dashboard** for the intranet: tabs "Alle" (neutral), "Wattstone GmbH" and
-  "Betonga GmbH" (each in its website's colours). A company tab has "Projekte"
-  and "Wochenbericht" (numbers for any week, forms to add costs/notes, e-mail
+  project status follows the steps (first step done → "In progress", all done →
+  "Done"; "Blocked" is set by hand with a reason).
+- **Dashboard** for the intranet: tabs "All" (neutral), "Wattstone GmbH" and
+  "Betonga GmbH" (each in its website's colours). A company tab has "Projects"
+  and "Weekly report" (numbers for any week, forms to add costs/notes, e-mail
   preview, "send now").
 - **Claude connector (MCP)**: Claude creates projects and breaks them into
   steps, ticks steps off and comments while you work, files the ads performance
@@ -39,17 +41,17 @@ npm test
 - **Betonga GmbH** after betonzaun.de: navy `#0d1f3c`, magenta call to action
   `#e91e8c`, blue highlight `#1e88e5`, cyan `#45d9fd` on navy, Ubuntu headings
   and DM Sans text. Logos `src/web/logo-betonga.svg` / `logo-betonga-light.png`.
-- **Alle** in neutral greys.
+- **All** in neutral greys.
 
 The e-mail logo is embedded, so it shows without loading anything.
 
 **Colour coding:** each topic has its own colour (`src/catalog.js`), used for the
 topic marker, the card's left edge, the progress bar and the topic legend, which
 also filters. Eight hues from a colourblind-checked palette plus grey for
-"Sonstiges"; everything else stays neutral, so colour always means "topic".
-Status (Geplant, In Arbeit, Blockiert, Erledigt) uses its own icon + label, never
+"Other"; everything else stays neutral, so colour always means "topic".
+Status (Planned, In progress, Blocked, Done) uses its own icon + label, never
 colour alone. Don't add a ninth hue: give a new topic one of the eight or put it
-under "Sonstiges".
+under "Other".
 
 ## Projects and steps
 
@@ -57,8 +59,8 @@ Topics and step templates are in `src/catalog.js`, built from the kind of work i
 past invoices (configurator, landing pages, sales actions, Meta ads, renders,
 content/SEO, newsletters, legal). Edit them freely.
 
-"Neues Projekt" in the dashboard: title, company, topic, then either
-**✨ Mit Claude aufteilen** (needs `ANTHROPIC_API_KEY`; Claude proposes the steps,
+"New project" in the dashboard: title, company, topic, then either
+**✨ Break down with Claude** (needs `ANTHROPIC_API_KEY`; Claude proposes the steps,
 which you can edit before saving) or a template. Through the Claude connector
 Claude always splits a new task itself, no key needed for that.
 
@@ -70,11 +72,11 @@ completion date is unknown, so they don't count as "done this week".
 
 | Figure | Live source (if configured) | Otherwise |
 | --- | --- | --- |
-| Shop sales, orders, Ø order value | Shopify Admin API (`read_orders`) | Claude/people post `kind: "sales"` |
+| Shop sales, orders, average order value | Shopify Admin API (`read_orders`) | Claude/people post `kind: "sales"` |
 | …of which via the Zaun-Konfigurator | orders with a line carrying `_konfig_set` | `configurator_orders` in the posted sales |
 | Google Ads spend, clicks, conversions | Google Ads API | Claude posts the ads report (`post_ads_performance`) |
 | Meta Ads spend | Meta Marketing API | Claude posts the ads report |
-| Other spend (agency, print, tools …) | – | "Kosten erfassen" in the dashboard, `add_cost` |
+| Other spend (agency, print, tools …) | – | "Record cost" in the dashboard, `add_cost` |
 | Further figures (CTR, Beratungsanfragen …) | – | `data.metrics` on any posted update |
 
 Every source is optional: start with nothing connected and let Claude post the
@@ -155,15 +157,15 @@ The server must be reachable over HTTPS from the internet for this option.
 
 Then just tell Claude things like:
 
-- "Ich mache den Betonzaun Produktkatalog 2027 – leg das Projekt an." → Claude
-  creates it with the steps (images, texts, layout, review, print data, upload …).
-- "Bilder und Texte für den Katalog sind fertig." → Claude ticks those steps off.
-- "Kommentar zum Katalog: Fabian will Holz-Beton weiter vorne."
-- *(paste or attach the Google Ads report)* "Trag die Ads-Performance für letzte
-  Woche ins Report-Tool ein, mit kurzer Zusammenfassung."
-- "Wie sieht der Wochenbericht für KW 49 aus?"
+- "I'm doing the Betonzaun Product Catalogue 2027 – create the project." → Claude
+  creates it with the steps (images, copy, layout, review, print files, upload …).
+- "Images and copy for the catalogue are done." → Claude ticks those steps off.
+- "Comment on the catalogue: Fabian wants wood-concrete further up front."
+- *(paste or attach the Google Ads report)* "Add last week's Betonga ads
+  performance to the report tool, with a short summary."
+- "What does the Wattstone weekly report for week 49 look like?"
 
-Everything Claude writes is marked "von Claude" in the dashboard and logged in
+Everything Claude writes is marked "from Claude" in the dashboard and logged in
 the task history.
 
 ## Weekly e-mail

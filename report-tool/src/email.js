@@ -12,13 +12,13 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 export function money(n, currency = config.currency) {
   if (n == null || Number.isNaN(n)) return '–'
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(n)
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(n)
 }
-const num = (n, digits = 0) => (n == null ? '–' : new Intl.NumberFormat('de-DE', { maximumFractionDigits: digits }).format(n))
+const num = (n, digits = 0) => (n == null ? '–' : new Intl.NumberFormat('en-GB', { maximumFractionDigits: digits }).format(n))
 const pct = (n) => (n == null ? '' : `${n >= 0 ? '+' : ''}${num(n * 100, 0)} %`)
 
-const SOURCE_LABEL = { api: 'live', claude: 'von Claude', manual: 'manuell', shopify: 'live' }
-const STATUS_LABEL = { done: 'Erledigt', in_progress: 'In Arbeit', blocked: 'Blockiert', open: 'Offen' }
+const SOURCE_LABEL = { api: 'live', claude: 'from Claude', manual: 'manual', shopify: 'live' }
+const STATUS_LABEL = { done: 'Done', in_progress: 'In progress', blocked: 'Blocked', open: 'Planned' }
 
 /**
  * Each company's e-mail looks like its website:
@@ -51,7 +51,7 @@ function changeCell(n, invert = false, dark = false) {
   if (n == null) return ''
   const good = invert ? n < 0 : n > 0
   const color = n === 0 ? (dark ? C.dim : C.muted) : good ? (dark ? C.accent : C.good) : (dark ? '#ff8a80' : C.bad)
-  return `<div style="font-size:12px;color:${color};margin-top:4px;font-weight:600">${esc(pct(n))} <span style="font-weight:400;color:${dark ? C.dim : C.muted}">ggü. Vorwoche</span></div>`
+  return `<div style="font-size:12px;color:${color};margin-top:4px;font-weight:600">${esc(pct(n))} <span style="font-weight:400;color:${dark ? C.dim : C.muted}">vs. previous week</span></div>`
 }
 
 function kpi(label, value, sub = '', dark = false) {
@@ -78,26 +78,26 @@ export function renderHtml(r, { logoSrc } = {}) {
   const parts = []
 
   parts.push(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 -4px"><tr>
-    ${kpi('Umsatz Shop', s ? money(s.revenue, c) : 'keine Daten', changeCell(r.change.revenue, false, true), true)}
-    ${kpi('Bestellungen', s ? num(s.orders) : '–', changeCell(r.change.orders))}
-    ${kpi('Ausgaben', money(r.spend.total, c), changeCell(r.change.spend, true))}
-    ${kpi('ROAS', r.kpis.roas == null ? '–' : `${num(r.kpis.roas, 2)}×`, `<div style="font-size:12px;color:${C.muted};margin-top:4px">Umsatz ÷ Werbekosten</div>`)}
+    ${kpi('Shop revenue', s ? money(s.revenue, c) : 'no data', changeCell(r.change.revenue, false, true), true)}
+    ${kpi('Orders', s ? num(s.orders) : '–', changeCell(r.change.orders))}
+    ${kpi('Spend', money(r.spend.total, c), changeCell(r.change.spend, true))}
+    ${kpi('ROAS', r.kpis.roas == null ? '–' : `${num(r.kpis.roas, 2)}×`, `<div style="font-size:12px;color:${C.muted};margin-top:4px">Revenue ÷ ad spend</div>`)}
   </tr></table>`)
 
-  parts.push(h2('Verkäufe über den Shop'))
+  parts.push(h2('Shop sales'))
   if (s) {
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">
-      <tr>${td('Bestellungen')}${td(`<b>${num(s.orders)}</b>`, true)}</tr>
-      <tr>${td(`Umsatz ${small('brutto inkl. Versand, abzgl. Erstattungen')}`)}${td(`<b>${money(s.revenue, c)}</b>`, true)}</tr>
-      <tr>${td('Ø Bestellwert')}${td(money(s.aov, c), true)}</tr>
-      <tr>${td('davon über den Zaun-Konfigurator')}${td(`${num(s.configuratorOrders)} Best. · ${money(s.configuratorRevenue, c)}`, true)}</tr>
-      <tr>${td('Werbekosten je Bestellung')}${td(money(r.kpis.cost_per_order, c), true)}</tr>
+      <tr>${td('Orders')}${td(`<b>${num(s.orders)}</b>`, true)}</tr>
+      <tr>${td(`Revenue ${small('gross incl. shipping, less refunds')}`)}${td(`<b>${money(s.revenue, c)}</b>`, true)}</tr>
+      <tr>${td('Average order value')}${td(money(s.aov, c), true)}</tr>
+      <tr>${td('of which via the configurator')}${td(`${num(s.configuratorOrders)} orders · ${money(s.configuratorRevenue, c)}`, true)}</tr>
+      <tr>${td('Ad spend per order')}${td(money(r.kpis.cost_per_order, c), true)}</tr>
     </table>`)
   } else {
-    parts.push(`<p style="color:${C.muted}">Keine Verkaufsdaten – Shopify ist noch nicht verbunden.</p>`)
+    parts.push(`<p style="color:${C.muted}">No sales data – Shopify is not connected yet.</p>`)
   }
 
-  parts.push(h2('Ausgaben'))
+  parts.push(h2('Spend'))
   const rows = r.spend.channels.map((ch) => `<tr>${td(`${esc(ch.name)} ${small(`(${SOURCE_LABEL[ch.source] ?? ch.source})`)}`)}
     ${td(num(ch.clicks), true)}${td(num(ch.conversions, 1), true)}${td(money(ch.spend, c), true)}</tr>`)
   for (const cost of r.spend.costs) {
@@ -105,28 +105,28 @@ export function renderHtml(r, { logoSrc } = {}) {
   }
   if (rows.length) {
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">
-      <tr>${th('Posten')}${th('Klicks', 1)}${th('Conv.', 1)}${th('Kosten', 1)}</tr>${rows.join('')}
-      <tr><td colspan="3" style="font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:#fff;border-radius:10px 0 0 10px">Summe</td>
+      <tr>${th('Item')}${th('Clicks', 1)}${th('Conv.', 1)}${th('Cost', 1)}</tr>${rows.join('')}
+      <tr><td colspan="3" style="font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:#fff;border-radius:10px 0 0 10px">Total</td>
           <td style="text-align:right;font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:${C.accent};border-radius:0 10px 10px 0">${money(r.spend.total, c)}</td></tr>
     </table>`)
     const top = r.spend.channels.flatMap((ch) => (ch.topCampaigns ?? []).map((k) => ({ ...k, ch: ch.name })))
     if (top.length) {
-      parts.push(`<p style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:${C.muted};margin:18px 0 4px">Top-Kampagnen</p>
+      parts.push(`<p style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:${C.muted};margin:18px 0 4px">Top campaigns</p>
         <table width="100%" cellspacing="0" cellpadding="0">${top.map((k) =>
           `<tr>${td(`${esc(k.name)} ${small(esc(k.ch))}`)}${td(num(k.conversions, 1) + ' Conv.', true)}${td(money(Number(k.spend), c), true)}</tr>`).join('')}</table>`)
     }
   } else {
-    parts.push(`<p style="color:${C.muted}">Für diese Woche wurden noch keine Ausgaben erfasst.</p>`)
+    parts.push(`<p style="color:${C.muted}">No spend recorded for this week yet.</p>`)
   }
 
   const metrics = Object.entries(r.metrics ?? {})
   if (metrics.length) {
-    parts.push(h2('Weitere Kennzahlen'))
+    parts.push(h2('Further metrics'))
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">${metrics.map(([k, v]) =>
       `<tr>${td(esc(k))}${td(`<b>${esc(typeof v === 'number' ? num(v, 2) : v)}</b>`, true)}</tr>`).join('')}</table>`)
   }
 
-  parts.push(h2('Projekte & Aufgaben'))
+  parts.push(h2('Projects & tasks'))
   const bar = (pctDone, color) => {
     const w = Math.max(0, Math.min(100, pctDone))
     return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 2px"><tr>
@@ -142,24 +142,24 @@ export function renderHtml(r, { logoSrc } = {}) {
     const tc = t.topic_color || '#8a8a85'
     return `<div style="border:1px solid ${C.line};border-left:5px solid ${tc};border-radius:12px;padding:12px 14px;margin:0 0 8px">
       <div style="font-size:14px">${companyPill(t)}<b>${esc(t.title)}</b>${t.owner ? ` ${small('– ' + esc(t.owner))}` : ''}</div>
-      ${t.topic_label ? `<div style="font-size:12px;color:${C.muted};margin-top:2px"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${tc};margin-right:6px"></span>${esc(t.topic_label)}${t.due_date ? ' · fällig ' + esc(t.due_date.split('-').reverse().join('.')) : ''}</div>` : ''}
-      ${p.total ? `${bar(p.percent, tc)}<div style="font-size:12px;color:${C.muted}"><b style="color:${C.ink}">${p.percent} %</b> · ${p.done}/${p.total} Schritte${p.next_step && t.status !== 'done' ? ` · als Nächstes: ${esc(p.next_step)}` : ''}</div>` : ''}
-      ${doneNow.length ? `<div style="font-size:12px;margin-top:6px">✓ diese Woche: ${doneNow.map(esc).join(', ')}</div>` : ''}
-      ${t.status === 'blocked' && t.last_note ? `<div style="font-size:12px;color:${C.bad};margin-top:4px">Blockiert: ${esc(t.last_note)}</div>` : ''}
+      ${t.topic_label ? `<div style="font-size:12px;color:${C.muted};margin-top:2px"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${tc};margin-right:6px"></span>${esc(t.topic_label)}${t.due_date ? ' · due ' + esc(t.due_date.split('-').reverse().join('/')) : ''}</div>` : ''}
+      ${p.total ? `${bar(p.percent, tc)}<div style="font-size:12px;color:${C.muted}"><b style="color:${C.ink}">${p.percent} %</b> · ${p.done}/${p.total} steps${p.next_step && t.status !== 'done' ? ` · next: ${esc(p.next_step)}` : ''}</div>` : ''}
+      ${doneNow.length ? `<div style="font-size:12px;margin-top:6px">✓ this week: ${doneNow.map(esc).join(', ')}</div>` : ''}
+      ${t.status === 'blocked' && t.last_note ? `<div style="font-size:12px;color:${C.bad};margin-top:4px">Blocked: ${esc(t.last_note)}</div>` : ''}
     </div>`
   }
   const group = (title, list) => !list.length ? '' : `<p style="font-size:13px;font-weight:800;margin:14px 0 6px">${esc(title)}${pill(list.length)}</p>${list.map(card).join('')}`
   const taskHtml = [
-    group('Diese Woche abgeschlossen', r.tasks.done),
-    group('In Arbeit', r.tasks.in_progress),
-    group('Blockiert', r.tasks.blocked),
-    group('Geplant', r.tasks.open),
+    group('Completed this week', r.tasks.done),
+    group('In progress', r.tasks.in_progress),
+    group('Blocked', r.tasks.blocked),
+    group('Planned', r.tasks.open),
   ].join('')
-  if (r.tasks.steps_done) parts.push(`<p style="font-size:13px;color:${C.muted};margin:0 0 4px">${r.tasks.steps_done} Arbeitsschritte diese Woche erledigt.</p>`)
-  parts.push(taskHtml || `<p style="color:${C.muted}">Keine Aufgaben erfasst.</p>`)
+  if (r.tasks.steps_done) parts.push(`<p style="font-size:13px;color:${C.muted};margin:0 0 4px">${r.tasks.steps_done} steps completed this week.</p>`)
+  parts.push(taskHtml || `<p style="color:${C.muted}">No tasks recorded.</p>`)
 
   if (r.updates.length) {
-    parts.push(h2('Updates & Berichte'))
+    parts.push(h2('Updates & reports'))
     for (const u of r.updates) {
       parts.push(`<div style="margin:10px 0;padding:12px 14px;background:${C.bg};border-radius:10px;border-left:4px solid #c9c9c3">
         <div style="font-size:14px;font-weight:800">${esc(u.title)}</div>
@@ -169,18 +169,18 @@ export function renderHtml(r, { logoSrc } = {}) {
   }
 
   if (r.errors.length) {
-    parts.push(`<p style="font-size:12px;color:${C.bad};margin-top:24px">Hinweis: ${r.errors.map(esc).join(' · ')}</p>`)
+    parts.push(`<p style="font-size:12px;color:${C.bad};margin-top:24px">Note: ${r.errors.map(esc).join(' · ')}</p>`)
   }
 
   const link = `${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(subject(r))}</title></head>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(subject(r))}</title></head>
 <body style="margin:0;background:${C.bg};font-family:${FONT};color:${C.text}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;background:#fff;border-radius:14px;overflow:hidden">
 <tr><td style="background:${C.ink};padding:22px 28px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
     <td><img src="${esc(logoSrc)}" alt="${esc(r.company_name)}" height="${C.logoHeight}" style="height:${C.logoHeight}px;display:block;border:0"></td>
-    <td align="right"><span style="display:inline-block;background:${C.badge};color:${C.onBadge};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px">Wochenbericht</span></td>
+    <td align="right"><span style="display:inline-block;background:${C.badge};color:${C.onBadge};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px">Weekly report</span></td>
   </tr></table>
   <h1 style="font-family:${C.head};font-size:30px;font-weight:800;margin:20px 0 2px;color:#fff;letter-spacing:-.02em">${esc(r.week.label.split(' / ')[0])} <span style="color:${C.accent}">/ ${esc(r.week.label.split(' / ')[1] ?? '')}</span></h1>
   <div style="font-size:14px;color:${C.dim}">${esc(r.company_name)} · ${esc(r.week.range)}</div>
@@ -189,9 +189,9 @@ export function renderHtml(r, { logoSrc } = {}) {
   ${parts.join('\n')}
 </td></tr>
 <tr><td style="padding:16px 28px 28px">
-  <a href="${esc(link)}" style="display:inline-block;background:${C.button};color:${C.onButton};font-weight:800;font-size:14px;text-decoration:none;border-radius:${C.radius}px;padding:12px 20px">Live-Ansicht öffnen →</a>
+  <a href="${esc(link)}" style="display:inline-block;background:${C.button};color:${C.onButton};font-weight:800;font-size:14px;text-decoration:none;border-radius:${C.radius}px;padding:12px 20px">Open live view →</a>
 </td></tr>
-<tr><td style="background:${C.ink};color:${C.dim};font-size:11px;padding:12px 28px">${esc(r.company_name)}${r.site ? ' · ' + esc(r.site) : ''} · automatisch erstellt am ${esc(new Date(r.generated_at).toLocaleDateString('de-DE'))}</td></tr>
+<tr><td style="background:${C.ink};color:${C.dim};font-size:11px;padding:12px 28px">${esc(r.company_name)}${r.site ? ' · ' + esc(r.site) : ''} · generated automatically on ${esc(new Date(r.generated_at).toLocaleDateString('en-GB'))}</td></tr>
 </table></td></tr></table></body></html>`
 }
 
@@ -199,19 +199,19 @@ export function renderText(r) {
   const c = r.currency
   const s = r.sales
   const lines = [
-    `${r.company_name} – Wochenbericht ${r.week.label} (${r.week.range})`, '',
-    `Umsatz Shop:      ${s ? money(s.revenue, c) : 'keine Daten'} ${pct(r.change.revenue)}`,
-    `Bestellungen:     ${s ? num(s.orders) : '–'} ${pct(r.change.orders)}`,
-    s ? `  davon Konfigurator: ${num(s.configuratorOrders)} (${money(s.configuratorRevenue, c)})` : null,
-    `Ausgaben gesamt:  ${money(r.spend.total, c)} ${pct(r.change.spend)}`,
+    `${r.company_name} – Weekly report ${r.week.label} (${r.week.range})`, '',
+    `Shop revenue:     ${s ? money(s.revenue, c) : 'no data'} ${pct(r.change.revenue)}`,
+    `Orders:           ${s ? num(s.orders) : '–'} ${pct(r.change.orders)}`,
+    s ? `  via configurator: ${num(s.configuratorOrders)} (${money(s.configuratorRevenue, c)})` : null,
+    `Total spend:      ${money(r.spend.total, c)} ${pct(r.change.spend)}`,
     `ROAS:             ${r.kpis.roas == null ? '–' : num(r.kpis.roas, 2) + 'x'}`,
-    '', 'Ausgaben:',
-    ...r.spend.channels.map((ch) => `  ${ch.name}: ${money(ch.spend, c)} (${num(ch.clicks)} Klicks, ${num(ch.conversions, 1)} Conv.)`),
+    '', 'Spend:',
+    ...r.spend.channels.map((ch) => `  ${ch.name}: ${money(ch.spend, c)} (${num(ch.clicks)} clicks, ${num(ch.conversions, 1)} Conv.)`),
     ...r.spend.costs.map((x) => `  ${x.category}: ${money(x.amount, c)}${x.note ? ' – ' + x.note : ''}`),
   ]
   const metrics = Object.entries(r.metrics ?? {})
-  if (metrics.length) lines.push('', 'Weitere Kennzahlen:', ...metrics.map(([k, v]) => `  ${k}: ${v}`))
-  lines.push('', 'Projekte & Aufgaben:')
+  if (metrics.length) lines.push('', 'Further metrics:', ...metrics.map(([k, v]) => `  ${k}: ${v}`))
+  lines.push('', 'Projects & tasks:')
   for (const [key, label] of Object.entries(STATUS_LABEL)) {
     for (const t of r.tasks[key]) {
       const p = t.progress
@@ -220,11 +220,11 @@ export function renderText(r) {
     }
   }
   if (r.updates.length) lines.push('', 'Updates:', ...r.updates.map((u) => `  • ${u.title}${u.body ? '\n    ' + u.body.replace(/\n/g, '\n    ') : ''}`))
-  lines.push('', `Live-Ansicht: ${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`)
+  lines.push('', `Live view: ${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`)
   return lines.filter((l) => l !== null).join('\n')
 }
 
-export const subject = (r) => `${r.company_name} Wochenbericht ${r.week.label}: ${r.sales ? money(r.sales.revenue, r.currency) + ' Umsatz, ' + r.sales.orders + ' Bestellungen' : 'Übersicht'}`
+export const subject = (r) => `${r.company_name} weekly report ${r.week.label}: ${r.sales ? money(r.sales.revenue, r.currency) + ' revenue, ' + r.sales.orders + ' orders' : 'overview'}`
 
 let transport
 function getTransport() {

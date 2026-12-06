@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wochenbericht</title>
+<title>Projects & weekly report</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700;800&family=Ubuntu:wght@500;700&display=swap">
 <style>
@@ -228,68 +228,68 @@
 </style>
 </head>
 <body data-theme="neutral">
-<div class="topbar"><span class="badge">Intern</span><span id="topbarText"></span></div>
+<div class="topbar"><span class="badge">Internal</span><span id="topbarText"></span></div>
 <div class="nav"><div class="in">
   <div class="logos">
-    <span class="wordmark" id="wordmark">Alle Firmen<small>Wattstone GmbH · Betonga GmbH</small></span>
+    <span class="wordmark" id="wordmark">All companies<small>Wattstone GmbH · Betonga GmbH</small></span>
     <img src="logo.png" alt="Wattstone GmbH" id="logoWs" class="mini">
     <img src="logo-betonga.svg" alt="Betonga GmbH – Betonzaun.de" id="logoBg" class="mini">
   </div>
   <nav class="tabs">
-    <a href="#alle" data-tab="alle">Alle</a>
+    <a href="#alle" data-tab="alle">All</a>
     <a href="#wattstone" data-tab="wattstone">Wattstone GmbH</a>
     <a href="#betonga" data-tab="betonga">Betonga GmbH</a>
   </nav>
 </div></div>
 <div class="subnav" id="subnav"><div class="in">
-  <a id="subProjekte">Projekte</a>
-  <a id="subBericht">Wochenbericht</a>
+  <a id="subProjekte">Projects</a>
+  <a id="subBericht">Weekly report</a>
   <span class="muted" id="subInfo"></span>
 </div></div>
 
 <main>
-<!-- ═══════════════ Projekte ═══════════════ -->
+<!-- ═══════════════ Projects ═══════════════ -->
 <section class="view" id="view-projekte">
   <header>
     <div>
       <div class="eyebrow" id="eyebrow"></div>
-      <h1><span class="hl">Projekte</span> &amp; Aufgaben</h1>
-      <div class="range">Jedes Projekt in Schritte aufgeteilt – der Balken zeigt, wie weit es ist.</div>
+      <h1><span class="hl">Projects</span> &amp; tasks</h1>
+      <div class="range">Every project is split into steps – the bar shows how far along it is.</div>
     </div>
-    <button class="primary" id="newProjectBtn">+ Neues Projekt</button>
+    <button class="primary" id="newProjectBtn">+ New project</button>
   </header>
 
   <div class="toolbar">
     <div class="row">
-      <input type="search" id="search" placeholder="Suchen …" style="min-width:200px">
+      <input type="search" id="search" placeholder="Search …" style="min-width:200px">
       <select id="statusFilter">
-        <option value="active">Aktive Projekte</option>
-        <option value="all">Alle inkl. erledigt</option>
-        <option value="done">Nur erledigt</option>
-        <option value="blocked">Nur blockiert</option>
+        <option value="active">Active projects</option>
+        <option value="all">All incl. done</option>
+        <option value="done">Done only</option>
+        <option value="blocked">Blocked only</option>
       </select>
     </div>
   </div>
   <div class="chips" id="chips"></div>
-  <div class="legend" id="legend" aria-label="Themen"></div>
+  <div class="legend" id="legend" aria-label="Topics"></div>
   <div class="errors" id="projErrors"></div>
   <div id="projectList"></div>
 </section>
 
-<!-- ═══════════════ Wochenbericht ═══════════════ -->
+<!-- ═══════════════ Weekly report ═══════════════ -->
 <section class="view" id="view-bericht" hidden>
   <header>
     <div>
-      <div class="brand" id="brand">Wochenbericht</div>
+      <div class="brand" id="brand">Weekly report</div>
       <h1 id="title">…</h1>
       <div class="range" id="range"></div>
     </div>
     <div class="row">
-      <button id="prev" title="Vorwoche">←</button>
-      <input type="date" id="weekPick" aria-label="Woche wählen">
-      <button id="next" title="Nächste Woche">→</button>
-      <button id="previewBtn" class="dark">E-Mail-Vorschau</button>
-      <button id="sendBtn" class="primary">Jetzt senden →</button>
+      <button id="prev" title="Previous week">←</button>
+      <input type="date" id="weekPick" aria-label="Choose week">
+      <button id="next" title="Next week">→</button>
+      <button id="previewBtn" class="dark">E-mail preview</button>
+      <button id="sendBtn" class="primary">Send now →</button>
     </div>
   </header>
 
@@ -298,46 +298,46 @@
 
   <section class="grid two">
     <div class="card">
-      <h2>Verkäufe über den Shop</h2>
+      <h2>Shop sales</h2>
       <div id="sales"></div>
     </div>
     <div class="card">
-      <h2>Ausgaben</h2>
+      <h2>Spend</h2>
       <div id="spend"></div>
       <details>
-        <summary>Kosten erfassen</summary>
+        <summary>Record cost</summary>
         <form class="inline" id="costForm">
           <div class="row">
             <input type="date" name="date" required>
-            <input name="category" placeholder="Kategorie, z. B. Agentur" required>
-            <input name="amount" type="number" step="0.01" placeholder="Betrag €" required>
+            <input name="category" placeholder="Category, e.g. agency" required>
+            <input name="amount" type="number" step="0.01" placeholder="Amount €" required>
           </div>
-          <input name="note" placeholder="Notiz (optional)">
-          <div><button class="primary">Speichern</button></div>
+          <input name="note" placeholder="Note (optional)">
+          <div><button class="primary">Save</button></div>
         </form>
       </details>
     </div>
   </section>
 
   <section class="card" style="margin-bottom:14px" id="metricsCard" hidden>
-    <h2>Weitere Kennzahlen</h2>
+    <h2>Further metrics</h2>
     <div id="metrics"></div>
   </section>
 
   <section class="card" style="margin-bottom:14px">
-    <h2>Projekte in dieser Woche</h2>
+    <h2>Projects this week</h2>
     <div id="weekTasks"></div>
   </section>
 
   <section class="card">
-    <h2>Updates &amp; Berichte</h2>
+    <h2>Updates &amp; reports</h2>
     <div id="updates"></div>
     <details>
-      <summary>Notiz hinzufügen</summary>
+      <summary>Add note</summary>
       <form class="inline" id="updateForm">
-        <input name="title" placeholder="Titel" required>
+        <input name="title" placeholder="Title" required>
         <textarea name="body" placeholder="Text"></textarea>
-        <div><button class="primary">Speichern</button></div>
+        <div><button class="primary">Save</button></div>
       </form>
     </details>
   </section>
@@ -346,31 +346,31 @@
 <div class="status-line" id="statusLine"></div>
 </main>
 
-<!-- ═══════════════ Neues Projekt ═══════════════ -->
+<!-- ═══════════════ New project ═══════════════ -->
 <dialog id="projDialog">
   <form method="dialog" id="projForm">
-    <div class="dh"><h2>Neues Projekt</h2><button type="button" id="dlgClose">✕</button></div>
+    <div class="dh"><h2>New project</h2><button type="button" id="dlgClose">✕</button></div>
     <div class="db">
-      <label>Titel <input name="title" required placeholder="z. B. Betonzaun Produktkatalog 2027"></label>
+      <label>Title <input name="title" required placeholder="e.g. Betonzaun Product Catalogue 2027"></label>
       <div class="grid3">
-        <label>Firma <select name="company" id="fCompany" required></select></label>
-        <label>Thema <select name="topic" id="fTopic"></select></label>
-        <label>Wer? <input name="owner" id="fOwner"></label>
-        <label>Fällig am <input type="date" name="due_date"></label>
+        <label>Company <select name="company" id="fCompany" required></select></label>
+        <label>Topic <select name="topic" id="fTopic"></select></label>
+        <label>Who? <input name="owner" id="fOwner"></label>
+        <label>Due <input type="date" name="due_date"></label>
       </div>
-      <label>Beschreibung / Ziel <textarea name="description" placeholder="Worum geht es, was ist das Ergebnis?"></textarea></label>
-      <div class="sect" style="margin:6px 0 0">Schritte – in der Reihenfolge, in der sie erledigt werden</div>
+      <label>Description / goal <textarea name="description" placeholder="What is it about, what is the result?"></textarea></label>
+      <div class="sect" style="margin:6px 0 0">Steps – in the order they are done</div>
       <div class="helpers">
-        <button type="button" class="dark" id="claudeBtn">✨ Mit Claude aufteilen</button>
-        <select id="templatePick"><option value="">… oder Vorlage wählen</option></select>
+        <button type="button" class="dark" id="claudeBtn">✨ Break down with Claude</button>
+        <select id="templatePick"><option value="">… or choose a template</option></select>
         <span class="hint" id="claudeHint"></span>
       </div>
       <div class="steprows" id="stepRows"></div>
-      <div><button type="button" id="addRow">+ Schritt</button></div>
+      <div><button type="button" id="addRow">+ Step</button></div>
     </div>
     <div class="df">
-      <button type="button" id="dlgCancel">Abbrechen</button>
-      <button class="primary" id="dlgSave">Projekt anlegen</button>
+      <button type="button" id="dlgCancel">Cancel</button>
+      <button class="primary" id="dlgSave">Create project</button>
     </div>
   </form>
 </dialog>
@@ -385,18 +385,18 @@ if (/\/embed\/?$/.test(location.pathname)) document.body.classList.add('embed')
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 let currency = 'EUR'
-const money = (n) => n == null ? '–' : new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(n)
-const num = (n, d = 0) => n == null ? '–' : new Intl.NumberFormat('de-DE', { maximumFractionDigits: d }).format(n)
-const dmy = (s) => s ? s.split('-').reverse().join('.') : ''
+const money = (n) => n == null ? '–' : new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(n)
+const num = (n, d = 0) => n == null ? '–' : new Intl.NumberFormat('en-GB', { maximumFractionDigits: d }).format(n)
+const dmy = (s) => s ? s.split('-').reverse().join('/') : ''
 const pct = (n, invert) => {
-  if (n == null) return '<span class="muted">keine Vorwoche</span>'
+  if (n == null) return '<span class="muted">no previous week</span>'
   const cls = n === 0 ? '' : (n > 0) !== Boolean(invert) ? 'up' : 'down'
-  return `<span class="${cls}">${n >= 0 ? '+' : ''}${num(n * 100)} %</span> ggü. Vorwoche`
+  return `<span class="${cls}">${n >= 0 ? '+' : ''}${num(n * 100)} %</span> vs. previous week`
 }
-const SRC = { api: ['live', 'api'], shopify: ['live', 'api'], claude: ['von Claude', 'claude'], manual: ['manuell', ''], web: ['manuell', ''] }
+const SRC = { api: ['live', 'api'], shopify: ['live', 'api'], claude: ['from Claude', 'claude'], manual: ['manual', ''], web: ['manual', ''] }
 const srcTag = (s) => { const [l, c] = SRC[s] || [s, '']; return `<span class="tag ${c}">${esc(l)}</span>` }
-const STATUS_LABEL = { open: 'Geplant', in_progress: 'In Arbeit', blocked: 'Blockiert', done: 'Erledigt' }
-const STEP_LABEL = { open: 'Offen', in_progress: 'In Arbeit', blocked: 'Blockiert', done: 'Erledigt' }
+const STATUS_LABEL = { open: 'Planned', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' }
+const STEP_LABEL = { open: 'Open', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' }
 
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show')
@@ -410,7 +410,7 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error || `Fehler ${res.status}`)
+  if (!res.ok) throw new Error(json.error || `Error ${res.status}`)
   return json
 }
 const fail = (e) => alert(e.message)
@@ -418,7 +418,7 @@ const fail = (e) => alert(e.message)
 function author() {
   let name = localStorage.getItem('reportAuthor')
   if (!name) {
-    name = (prompt('Dein Name (für Kommentare):') || '').trim()
+    name = (prompt('Your name (for comments):') || '').trim()
     if (name) localStorage.setItem('reportAuthor', name)
   }
   return name
@@ -426,9 +426,9 @@ function author() {
 
 // ─── Tabs ───────────────────────────────────────────────────────────────────
 // Company tabs show that company's projects (plus those for both) in its website's colours;
-// "Alle" and the weekly report are neutral.
+// "All" is neutral.
 const TABS = {
-  alle:      { theme: 'neutral',   company: '',          name: 'Alle Firmen',    eyebrow: 'Alle Firmen · Wattstone GmbH & Betonga GmbH', top: 'Projekte beider Firmen' },
+  alle:      { theme: 'neutral',   company: '',          name: 'All companies',  eyebrow: 'All companies · Wattstone GmbH & Betonga GmbH', top: 'Projects of both companies' },
   wattstone: { theme: 'wattstone', company: 'wattstone', name: 'Wattstone GmbH', eyebrow: 'Wattstone GmbH · wattstone.de', top: 'Wattstone GmbH · wattstone.de' },
   betonga:   { theme: 'betonga',   company: 'betonga',   name: 'Betonga GmbH',   eyebrow: 'Betonga GmbH · betonzaun.de',   top: 'Betonga GmbH · Betonzaun.de' },
 }
@@ -453,14 +453,14 @@ function showTab() {
     $('subProjekte').classList.toggle('active', !report); $('subBericht').classList.toggle('active', report)
     showRecipients()
   }
-  $('topbarText').innerHTML = `${cfg.top} – Wochenbericht <b>jeden Montag</b> per E-Mail`
+  $('topbarText').innerHTML = `${cfg.top} – weekly report by e-mail <b>every Monday</b>`
   // Logo: the brand's own on its tab, both small and grey on the neutral tabs
   const neutral = cfg.theme === 'neutral'
   $('wordmark').hidden = !neutral
   $('logoWs').hidden = !(neutral || tab === 'wattstone')
   $('logoBg').hidden = !(neutral || tab === 'betonga')
   for (const id of ['logoWs', 'logoBg']) $(id).classList.toggle('mini', neutral)
-  document.title = (report ? 'Wochenbericht' : 'Projekte') + ' · ' + cfg.name
+  document.title = (report ? 'Weekly report' : 'Projects') + ' · ' + cfg.name
   $('view-projekte').hidden = report
   $('view-bericht').hidden = !report
   if (report) { reportCompany = cfg.company; return loadReport() }
@@ -472,7 +472,7 @@ function showTab() {
 }
 window.addEventListener('hashchange', showTab)
 
-// ═══════════════ Projekte ═══════════════
+// ═══════════════ Projects ═══════════════
 let catalog = { companies: [], topics: [], templates: [] }
 let tasks = []
 const open = new Set(JSON.parse(sessionStorage.getItem('openProjects') || '[]'))
@@ -506,10 +506,10 @@ function renderProjects() {
   const count = (s) => scope.filter((t) => t.status === s).length
   const weekAgo = Date.now() - 7 * 864e5
   const stepsWeek = scope.reduce((n, t) => n + t.subtasks.filter((s) => s.status === 'done' && s.done_at && Date.parse(s.done_at) > weekAgo).length, 0)
-  $('chips').innerHTML = `<span class="chip"><b>${count('in_progress')}</b> in Arbeit</span>
-    <span class="chip"><b>${count('blocked')}</b> blockiert</span>
-    <span class="chip"><b>${count('open')}</b> geplant</span>
-    <span class="chip"><b>${stepsWeek}</b> Schritte in den letzten 7 Tagen erledigt</span>`
+  $('chips').innerHTML = `<span class="chip"><b>${count('in_progress')}</b> in progress</span>
+    <span class="chip"><b>${count('blocked')}</b> blocked</span>
+    <span class="chip"><b>${count('open')}</b> planned</span>
+    <span class="chip"><b>${stepsWeek}</b> steps done in the last 7 days</span>`
 
   // Topic legend: colour key and filter in one (counts follow the other filters)
   const counts = {}
@@ -520,10 +520,10 @@ function renderProjects() {
 
   const list = tasks.filter(visible)
   if (!list.length) {
-    $('projectList').innerHTML = `<div class="empty card">${tasks.length ? 'Keine Projekte für diesen Filter.' : 'Noch keine Projekte. Leg eins an – oder sag Claude, woran du gerade arbeitest.'}</div>`
+    $('projectList').innerHTML = `<div class="empty card">${tasks.length ? 'No projects for this filter.' : 'No projects yet. Create one – or tell Claude what you are working on.'}</div>`
     return
   }
-  // Group by topic, in catalog order; unknown topics after, "ohne Thema" last
+  // Group by topic, in catalog order; unknown topics after, "no topic" last
   const order = catalog.topics.map((t) => t.id)
   const groups = new Map()
   for (const t of list) {
@@ -537,7 +537,7 @@ function renderProjects() {
   })
   $('projectList').innerHTML = keys.map((k) => {
     const items = groups.get(k)
-    const label = items[0].topic_label || 'Ohne Thema'
+    const label = items[0].topic_label || 'No topic'
     return `<div class="tgroup" style="--c:${items[0].topic_color}"><div class="topic"><h2><span>${esc(label)}</span></h2><span class="muted">${items.length}</span></div>
       <div class="projects">${items.map(projectCard).join('')}</div></div>`
   }).join('')
@@ -546,7 +546,7 @@ function renderProjects() {
 function projectCard(t) {
   const p = t.progress
   const isOpen = open.has(t.id)
-  const meta = [t.owner, t.due_date && 'fällig ' + dmy(t.due_date), t.comment_count && `💬 ${t.comment_count}`].filter(Boolean).map(esc).join(' · ')
+  const meta = [t.owner, t.due_date && 'due ' + dmy(t.due_date), t.comment_count && `💬 ${t.comment_count}`].filter(Boolean).map(esc).join(' · ')
   return `<article class="proj ${t.status}" data-task="${t.id}" style="--c:${t.topic_color}">
     <div class="head">
       ${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span>` : ''}
@@ -555,44 +555,44 @@ function projectCard(t) {
     <h3>${esc(t.title)}</h3>
     ${meta ? `<div class="meta">${meta}</div>` : ''}
     <div class="bar" role="progressbar" aria-valuenow="${p.percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.percent}%"></i></div>
-    <div class="prog"><span><b>${p.percent} %</b> · ${p.done}/${p.total} Schritte</span>
-      <span>${t.status !== 'done' && p.next_step ? 'Als Nächstes: ' + esc(p.next_step) : ''}</span></div>
-    <button class="toggle" data-act="toggle">${isOpen ? 'Schließen ▲' : 'Schritte & Kommentare ▼'}</button>
+    <div class="prog"><span><b>${p.percent} %</b> · ${p.done}/${p.total} steps</span>
+      <span>${t.status !== 'done' && p.next_step ? 'Next: ' + esc(p.next_step) : ''}</span></div>
+    <button class="toggle" data-act="toggle">${isOpen ? 'Close ▲' : 'Steps & comments ▼'}</button>
     ${isOpen ? projectDetails(t) : ''}
   </article>`
 }
 
 function projectDetails(t) {
   const steps = t.subtasks.map((s, i) => `<li class="${s.status}" data-step="${s.id}">
-      <button class="chk" data-act="check" title="${s.status === 'done' ? 'Wieder öffnen' : 'Erledigt'}" aria-label="Schritt ${i + 1} erledigt">${s.status === 'done' ? '✓' : ''}</button>
+      <button class="chk" data-act="check" title="${s.status === 'done' ? 'Reopen' : 'Done'}" aria-label="Step ${i + 1} done">${s.status === 'done' ? '✓' : ''}</button>
       <div><div class="tt">${esc(s.title)}${s.status === 'in_progress' || s.status === 'blocked' ? ` <span class="st ${s.status}">${STEP_LABEL[s.status]}</span>` : ''}</div>
         ${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}</div>
       <div class="ops">
         <select data-act="stepstatus" aria-label="Status">${Object.entries(STEP_LABEL).map(([v, l]) => `<option value="${v}" ${v === s.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <button data-act="stepnote" title="Notiz">✎</button>
+        <button data-act="stepnote" title="Note">✎</button>
         <button data-act="up" title="Nach oben" ${i === 0 ? 'disabled' : ''}>↑</button>
         <button data-act="down" title="Nach unten" ${i === t.subtasks.length - 1 ? 'disabled' : ''}>↓</button>
-        <button data-act="delstep" title="Löschen">×</button>
+        <button data-act="delstep" title="Delete">×</button>
       </div>
     </li>`).join('')
   const comments = (t.comments || []).map((c) => {
     const step = c.subtask_id && t.subtasks.find((s) => s.id === c.subtask_id)
     return `<div class="comment ${c.source === 'claude' ? 'claude' : ''}">
-      <div class="who"><b>${esc(c.author || 'Unbekannt')}</b> · ${new Date(c.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${step ? ` · zu „${esc(step.title)}“` : ''}
+      <div class="who"><b>${esc(c.author || 'Unknown')}</b> · ${new Date(c.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}${step ? ` · on "${esc(step.title)}"` : ''}
         <button data-act="delcomment" data-id="${c.id}" style="font-size:10px;padding:0 6px;border-color:var(--line);margin-left:4px">×</button></div>
       <p>${esc(c.body)}</p></div>`
   }).join('')
   return `<div class="details">
     ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
-    <ol class="steps">${steps || '<li><span></span><span class="muted">Noch keine Schritte.</span><span></span></li>'}</ol>
-    <form class="addstep" data-act="addstep"><input name="title" placeholder="Schritt hinzufügen …" required><button>+</button></form>
-    <div class="sect">Kommentare</div>
-    ${comments || '<p class="muted" style="font-size:13px;margin:0 0 6px">Noch keine Kommentare.</p>'}
-    <form class="addcomment" data-act="addcomment"><textarea name="body" placeholder="Kommentar …" required></textarea><button class="dark">Senden</button></form>
+    <ol class="steps">${steps || '<li><span></span><span class="muted">No steps yet.</span><span></span></li>'}</ol>
+    <form class="addstep" data-act="addstep"><input name="title" placeholder="Add step …" required><button>+</button></form>
+    <div class="sect">Comments</div>
+    ${comments || '<p class="muted" style="font-size:13px;margin:0 0 6px">No comments yet.</p>'}
+    <form class="addcomment" data-act="addcomment"><textarea name="body" placeholder="Comment …" required></textarea><button class="dark">Send</button></form>
     <div class="projops">
-      <select data-act="taskstatus" aria-label="Projektstatus">${Object.entries(STATUS_LABEL).map(([v, l]) => `<option value="${v}" ${v === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <button data-act="edit">Bearbeiten</button>
-      <button data-act="deltask">Projekt löschen</button>
+      <select data-act="taskstatus" aria-label="Project status">${Object.entries(STATUS_LABEL).map(([v, l]) => `<option value="${v}" ${v === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button data-act="edit">Edit</button>
+      <button data-act="deltask">Delete project</button>
     </div>
   </div>`
 }
@@ -618,18 +618,18 @@ $('projectList').addEventListener('click', async (e) => {
       }
       case 'stepnote': {
         const s = t.subtasks.find((x) => x.id === Number(stepId))
-        const note = prompt('Notiz zum Schritt:', s.note); if (note === null) return
+        const note = prompt('Note on this step:', s.note); if (note === null) return
         return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { note }))
       }
       case 'up': case 'down': return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { move: btn.dataset.act }))
-      case 'delstep': if (!confirm('Schritt löschen?')) return; return replaceTask(await api('DELETE', `api/subtasks/${stepId}`))
-      case 'delcomment': if (!confirm('Kommentar löschen?')) return; await api('DELETE', `api/comments/${btn.dataset.id}`); return loadProjects()
+      case 'delstep': if (!confirm('Delete step?')) return; return replaceTask(await api('DELETE', `api/subtasks/${stepId}`))
+      case 'delcomment': if (!confirm('Delete comment?')) return; await api('DELETE', `api/comments/${btn.dataset.id}`); return loadProjects()
       case 'edit': {
-        const title = prompt('Titel:', t.title); if (title === null) return
-        const description = prompt('Beschreibung:', t.description); if (description === null) return
+        const title = prompt('Title:', t.title); if (title === null) return
+        const description = prompt('Description:', t.description); if (description === null) return
         return replaceTask(await api('PATCH', `api/tasks/${id}`, { title, description }))
       }
-      case 'deltask': if (!confirm(`Projekt „${t.title}“ mit allen Schritten löschen?`)) return; await api('DELETE', `api/tasks/${id}`); return loadProjects()
+      case 'deltask': if (!confirm(`Delete project "${t.title}" with all its steps?`)) return; await api('DELETE', `api/tasks/${id}`); return loadProjects()
     }
   } catch (err) { fail(err) }
 })
@@ -640,7 +640,7 @@ $('projectList').addEventListener('change', async (e) => {
   try {
     if (sel.dataset.act === 'stepstatus') replaceTask(await api('PATCH', `api/subtasks/${sel.closest('[data-step]').dataset.step}`, { status: sel.value }))
     if (sel.dataset.act === 'taskstatus') {
-      const note = sel.value === 'blocked' ? (prompt('Woran hängt es?') || '') : ''
+      const note = sel.value === 'blocked' ? (prompt('What is it blocked by?') || '') : ''
       replaceTask(await api('PATCH', `api/tasks/${id}`, { status: sel.value, note }))
     }
   } catch (err) { fail(err) }
@@ -677,8 +677,8 @@ function stepRow(title = '', note = '') {
   const row = document.createElement('div')
   row.className = 'steprow'
   row.innerHTML = `<span class="num"></span>
-    <div class="inputs"><input class="title" value="${esc(title)}" placeholder="Schritt">
-      <input class="note" value="${esc(note)}" placeholder="Notiz (optional)"></div>
+    <div class="inputs"><input class="title" value="${esc(title)}" placeholder="Step">
+      <input class="note" value="${esc(note)}" placeholder="Note (optional)"></div>
     <div class="ops"><button type="button" data-m="up">↑</button><button type="button" data-m="down">↓</button><button type="button" data-m="del">×</button></div>`
   return row
 }
@@ -702,7 +702,7 @@ $('addRow').onclick = () => { $('stepRows').append(stepRow()); renumberRows(); $
 $('templatePick').onchange = (e) => {
   const tpl = catalog.templates.find((t) => t.id === e.target.value); if (!tpl) return
   const hasSteps = [...$('stepRows').querySelectorAll('input.title')].some((i) => i.value.trim())
-  if (hasSteps && !confirm('Vorhandene Schritte durch die Vorlage ersetzen?')) { e.target.value = ''; return }
+  if (hasSteps && !confirm('Replace the existing steps with the template?')) { e.target.value = ''; return }
   setSteps(tpl.steps)
   if (!$('fTopic').value) $('fTopic').value = tpl.topic
   e.target.value = ''
@@ -710,15 +710,15 @@ $('templatePick').onchange = (e) => {
 
 $('claudeBtn').onclick = async () => {
   const f = $('projForm')
-  if (!f.title.value.trim()) { f.title.focus(); return toast('Erst einen Titel eingeben') }
-  const btn = $('claudeBtn'); btn.disabled = true; btn.textContent = '✨ Claude plant …'
+  if (!f.title.value.trim()) { f.title.focus(); return toast('Enter a title first') }
+  const btn = $('claudeBtn'); btn.disabled = true; btn.textContent = '✨ Claude is planning …'
   try {
     const plan = await api('POST', 'api/breakdown', { title: f.title.value, description: f.description.value, company: f.company.value })
     setSteps(plan.subtasks)
     if (plan.topic && !f.topic.value) f.topic.value = plan.topic
-    toast(`${plan.subtasks.length} Schritte vorgeschlagen – anpassen und speichern`)
+    toast(`${plan.subtasks.length} steps suggested – adjust and save`)
   } catch (e) { fail(e) }
-  finally { btn.disabled = !claudeReady; btn.textContent = '✨ Mit Claude aufteilen' }
+  finally { btn.disabled = !claudeReady; btn.textContent = '✨ Break down with Claude' }
 }
 
 $('newProjectBtn').onclick = () => {
@@ -742,11 +742,11 @@ $('projForm').addEventListener('submit', async (e) => {
   try {
     const task = await api('POST', 'api/tasks', { ...body, subtasks })
     dlg.close(); open.add(task.id); saveOpen()
-    toast('Projekt angelegt'); loadProjects()
+    toast('Project created'); loadProjects()
   } catch (err) { fail(err) }
 })
 
-// ═══════════════ Wochenbericht ═══════════════
+// ═══════════════ Weekly report ═══════════════
 function iso(d) { return d.toISOString().slice(0, 10) }
 function shift(dateStr, days) { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return iso(d) }
 let week = new URLSearchParams(location.search).get('week') || shift(iso(new Date()), -7)
@@ -764,13 +764,13 @@ const recipientsOf = (co) => status?.reports?.[co]?.recipients ?? []
 function showRecipients() {
   const co = TABS[location.hash.slice(1).split('-')[0]]?.company
   const to = recipientsOf(co)
-  $('subInfo').innerHTML = co && to.length ? `Wochenbericht geht an <b>${esc(to.join(', '))}</b>` : ''
+  $('subInfo').innerHTML = co && to.length ? `Weekly report goes to <b>${esc(to.join(', '))}</b>` : ''
 }
 $('sendBtn').onclick = async () => {
-  const to = recipientsOf(reportCompany).join(', ') || 'die eingestellten Empfänger'
-  if (!confirm(`${TABS[reportCompany].name}: Bericht ${$('title').textContent} jetzt an ${to} senden?`)) return
+  const to = recipientsOf(reportCompany).join(', ') || 'the configured recipients'
+  if (!confirm(`${TABS[reportCompany].name}: send report ${$('title').textContent} to ${to} now?`)) return
   $('sendBtn').disabled = true
-  try { const r = await api('POST', 'api/report/send', { week, company: reportCompany }); toast(`Gesendet an ${r.recipients.join(', ')}`) }
+  try { const r = await api('POST', 'api/report/send', { week, company: reportCompany }); toast(`Sent to ${r.recipients.join(', ')}`) }
   catch (e) { fail(e) }
   finally { $('sendBtn').disabled = false }
 }
@@ -781,12 +781,12 @@ function kpi(label, value, sub, hero) {
 
 function render(r) {
   currency = r.currency || 'EUR'
-  $('brand').textContent = `${r.company_name} · Wochenbericht`
+  $('brand').textContent = `${r.company_name} · Weekly report`
   const [kw, yr] = r.week.label.split(' / ')
   $('title').innerHTML = `<span class="hl">${esc(kw)}</span> / ${esc(yr ?? '')}`
   $('range').textContent = r.week.range
   $('weekPick').value = r.week.start
-  document.title = `${r.week.label} – Wochenbericht ${r.company_name}`
+  document.title = `${r.week.label} – Weekly report ${r.company_name}`
   $('costForm').date.value = r.week.start
 
   const err = $('errors')
@@ -795,27 +795,27 @@ function render(r) {
 
   const s = r.sales
   $('kpis').innerHTML =
-    kpi('Umsatz Shop', s ? money(s.revenue) : '–', s ? pct(r.change.revenue) : 'Shopify nicht verbunden', true) +
-    kpi('Bestellungen', s ? num(s.orders) : '–', s ? pct(r.change.orders) : '') +
-    kpi('Ausgaben gesamt', money(r.spend.total), pct(r.change.spend, true)) +
-    kpi('ROAS', r.kpis.roas == null ? '–' : num(r.kpis.roas, 2) + '×', 'Umsatz ÷ Werbekosten')
+    kpi('Shop revenue', s ? money(s.revenue) : '–', s ? pct(r.change.revenue) : 'Shopify not connected', true) +
+    kpi('Orders', s ? num(s.orders) : '–', s ? pct(r.change.orders) : '') +
+    kpi('Total spend', money(r.spend.total), pct(r.change.spend, true)) +
+    kpi('ROAS', r.kpis.roas == null ? '–' : num(r.kpis.roas, 2) + '×', 'Revenue ÷ ad spend')
 
   $('sales').innerHTML = s ? `<table>
-      <tr><td>Bestellungen ${srcTag(s.source)}</td><td class="n">${num(s.orders)}</td></tr>
-      <tr><td>Umsatz <span class="muted">(brutto inkl. Versand, abzgl. Erstattungen)</span></td><td class="n">${money(s.revenue)}</td></tr>
-      <tr><td>Ø Bestellwert</td><td class="n">${money(s.aov)}</td></tr>
-      <tr><td>davon über den Zaun-Konfigurator</td><td class="n">${num(s.configuratorOrders)} · ${money(s.configuratorRevenue)}</td></tr>
-      <tr><td>Werbekosten je Bestellung</td><td class="n">${money(r.kpis.cost_per_order)}</td></tr>
-      <tr><td class="muted">Vorwoche</td><td class="n muted">${num(r.previous.orders)} · ${money(r.previous.revenue)}</td></tr>
+      <tr><td>Orders ${srcTag(s.source)}</td><td class="n">${num(s.orders)}</td></tr>
+      <tr><td>Revenue <span class="muted">(gross incl. shipping, less refunds)</span></td><td class="n">${money(s.revenue)}</td></tr>
+      <tr><td>Average order value</td><td class="n">${money(s.aov)}</td></tr>
+      <tr><td>of which via the configurator</td><td class="n">${num(s.configuratorOrders)} · ${money(s.configuratorRevenue)}</td></tr>
+      <tr><td>Ad spend per order</td><td class="n">${money(r.kpis.cost_per_order)}</td></tr>
+      <tr><td class="muted">Previous week</td><td class="n muted">${num(r.previous.orders)} · ${money(r.previous.revenue)}</td></tr>
     </table>`
-    : '<p class="muted">Keine Verkaufsdaten. Shopify verbinden (siehe README) oder Claude die Zahlen melden lassen.</p>'
+    : '<p class="muted">No sales data. Connect Shopify (see README) or let Claude report the figures.</p>'
 
   const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.spend)}</td></tr>`)
     .concat(r.spend.costs.map((c) => `<tr><td>${esc(c.category)} ${c.note ? `<span class="muted">${esc(c.note)}</span>` : ''} ${srcTag(c.source)}
-      <button data-del-cost="${c.id}" title="Löschen">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
-  $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Posten</th><th class="n">Klicks</th><th class="n">Conv.</th><th class="n">Kosten</th></tr></thead>
-      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Summe</td><td class="n">${money(r.spend.total)}</td></tr></tfoot></table>`
-    : '<p class="muted">Noch keine Ausgaben für diese Woche.</p>'
+      <button data-del-cost="${c.id}" title="Delete">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
+  $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Cost</th></tr></thead>
+      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${money(r.spend.total)}</td></tr></tfoot></table>`
+    : '<p class="muted">No spend recorded for this week yet.</p>'
 
   const metrics = Object.entries(r.metrics || {})
   $('metricsCard').hidden = !metrics.length
@@ -824,23 +824,23 @@ function render(r) {
   const wt = [...r.tasks.done, ...r.tasks.in_progress, ...r.tasks.blocked]
   $('weekTasks').innerHTML = wt.length ? `<table>${wt.map((t) => `<tr style="--c:${t.topic_color}">
       <td>${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span> ` : ''}<b>${esc(t.title)}</b>
-        <div class="muted" style="font-size:12px"><span class="tdot"></span>${esc(t.topic_label || 'Ohne Thema')}</div>
+        <div class="muted" style="font-size:12px"><span class="tdot"></span>${esc(t.topic_label || 'No topic')}</div>
         ${t.steps_done_this_week.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_this_week.map(esc).join(', ')}</div>` : ''}</td>
       <td style="width:34%"><div class="bar" style="margin:6px 0 2px"><i style="width:${t.progress.percent}%"></i></div>
         <div class="muted" style="font-size:12px">${t.progress.percent} % · ${STATUS_LABEL[t.status]}</div></td></tr>`).join('')}</table>`
-    : '<p class="muted">Keine laufenden Projekte.</p>'
+    : '<p class="muted">No active projects.</p>'
 
   $('updates').innerHTML = r.updates.length ? r.updates.map((u) => `<div class="update ${u.source === 'claude' ? 'claude' : ''}">
       <div class="t">${esc(u.title)} ${srcTag(u.source)}</div>
       ${u.body ? `<div class="b">${esc(u.body)}</div>` : ''}
-      <div class="meta">${new Date(u.created_at).toLocaleString('de-DE')} · <button data-del-update="${u.id}">Löschen</button></div>
-    </div>`).join('') : '<p class="muted">Keine Updates in dieser Woche.</p>'
+      <div class="meta">${new Date(u.created_at).toLocaleString('en-GB')} · <button data-del-update="${u.id}">Delete</button></div>
+    </div>`).join('') : '<p class="muted">No updates this week.</p>'
 }
 
 $('view-bericht').addEventListener('click', async (e) => {
   const cost = e.target.dataset?.delCost, upd = e.target.dataset?.delUpdate
   if (!cost && !upd) return
-  if (!confirm('Eintrag löschen?')) return
+  if (!confirm('Delete entry?')) return
   try { await api('DELETE', cost ? `api/costs/${cost}` : `api/updates/${upd}`); loadReport() } catch (err) { fail(err) }
 })
 
@@ -849,7 +849,7 @@ function formHandler(id, path, transform) {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.target))
     for (const k in data) if (data[k] === '') delete data[k]
-    try { await api('POST', path, transform ? transform(data) : data); e.target.reset(); toast('Gespeichert'); loadReport() }
+    try { await api('POST', path, transform ? transform(data) : data); e.target.reset(); toast('Saved'); loadReport() }
     catch (err) { fail(err) }
   })
 }
@@ -869,17 +869,17 @@ Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s
   status = s
   showRecipients()
   $('fCompany').innerHTML = cat.companies.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')
-  $('fTopic').innerHTML = '<option value="">– Thema wählen –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
+  $('fTopic').innerHTML = '<option value="">– choose topic –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
   $('templatePick').innerHTML += cat.templates.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
   claudeReady = s.breakdown
   $('claudeBtn').disabled = !claudeReady
-  $('claudeHint').textContent = claudeReady ? '' : 'Claude-Button: ANTHROPIC_API_KEY einrichten. Über den Claude-Connector teilt Claude Aufgaben auch so auf.'
-  const days = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
+  $('claudeHint').textContent = claudeReady ? '' : 'Claude button: set ANTHROPIC_API_KEY. Through the Claude connector, Claude breaks tasks down anyway.'
+  const days = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const targets = Object.values(s.reports).filter((r) => r.recipients.length)
   $('statusLine').innerHTML = (s.smtp && targets.length
-    ? `Automatischer Versand jeden ${days[s.schedule.weekday]} um ${s.schedule.hour}:00 – ${targets.map((r) => `${esc(r.name)} an ${esc(r.recipients.join(', '))}`).join(' · ')}. `
-    : 'Automatischer Versand nicht eingerichtet (SMTP / Empfänger fehlen). ') +
-    `Claude-Connector: <code>${esc(s.mcpUrl)}</code>`
+    ? `Sent automatically every ${days[s.schedule.weekday]} at ${s.schedule.hour}:00 – ${targets.map((r) => `${esc(r.name)} to ${esc(r.recipients.join(', '))}`).join(' · ')}. `
+    : 'Automatic sending not set up (SMTP / recipients missing). ') +
+    `Claude connector: <code>${esc(s.mcpUrl)}</code>`
   if (!$('view-projekte').hidden) renderProjects()
 }).catch(() => {})
 

@@ -20,8 +20,8 @@ const { getDb } = await import('../src/db.js')
 test('week helpers', () => {
   assert.equal(dates.weekStart('2026-12-06'), '2026-11-30') // Sunday → Monday before
   assert.equal(dates.weekStart('2026-11-30'), '2026-11-30')
-  assert.equal(dates.describeWeek('2026-11-30').label, 'KW 49 / 2026')
-  assert.equal(dates.describeWeek('2026-12-28').label, 'KW 53 / 2026')
+  assert.equal(dates.describeWeek('2026-11-30').label, 'Week 49 / 2026')
+  assert.equal(dates.describeWeek('2026-12-28').label, 'Week 53 / 2026')
   assert.equal(dates.zoneOffset('2026-12-01'), '+01:00')
   assert.equal(dates.zoneOffset('2026-07-01'), '+02:00')
   // Monday 7 Dec 2026 09:00 Berlin → last complete week starts 30 Nov
@@ -76,8 +76,8 @@ test('report uses Claude-posted ads and sales, latest post per channel wins', as
   assert.ok(r.updates.some((u) => u.body === 'CPC gesunken'))
 
   const html = renderHtml(r)
-  assert.match(html, /KW 49 \/ 2026/)
-  assert.match(html, /5\.000,00/)
+  assert.match(html, /Week 49 \/ 2026/)
+  assert.match(html, /5,000\.00/)
   assert.match(html, /Google Ads/)
   assert.doesNotMatch(html, /<script/i)
   assert.match(renderText(r), /ROAS:\s+10x/)
@@ -154,7 +154,7 @@ test('HTTP API validation and CRUD', async () => {
   assert.equal((await patched.json()).status, 'blocked')
   assert.equal((await fetch(`${base}/api/tasks/99999`, { headers: h })).status, 404)
   const report = await (await fetch(`${base}/api/report?week=2026-11-30&company=betonga`, { headers: h })).json()
-  assert.equal(report.week.label, 'KW 49 / 2026')
+  assert.equal(report.week.label, 'Week 49 / 2026')
   assert.equal(report.company_name, 'Betonga GmbH')
   assert.equal((await fetch(`${base}/api/report?week=2026-11-30`, { headers: h })).status, 400)
   const prev = await fetch(`${base}/preview?week=2026-11-30&company=betonga`, { headers: h })
@@ -291,5 +291,5 @@ test('Claude breakdown request and parsing', async () => {
   assert.equal(sent.body.output_config.format.type, 'json_schema')
   assert.equal(sent.body.fallbacks, 'default')
   assert.match(sent.headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/)
-  assert.match(sent.body.messages[0].content, /Firma: Betonga GmbH/)
+  assert.match(sent.body.messages[0].content, /Company: Betonga GmbH/)
 })

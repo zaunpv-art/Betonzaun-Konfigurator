@@ -40,12 +40,12 @@ export function createMcpServer(backend) {
         'has its own weekly report and recipients (Wattstone GmbH → bm@wattstone.de, Betonga GmbH → bm@betonga.de), ' +
         'so figures, costs and updates always name the company; ask if it is unclear. ' +
         'Look up ids with list_tasks / get_task; never guess them. Dates are YYYY-MM-DD, money in EUR. ' +
-        'Write titles, steps and notes in German.',
+        'Write titles, steps, notes and summaries in English (the user does not speak German); keep German product and brand names.',
     },
   )
 
   server.registerTool('list_tasks', {
-    title: 'Aufgaben anzeigen',
+    title: 'List tasks',
     description: 'List tasks (projects) with progress, next step and steps. Filter by company, topic, status or owner.',
     inputSchema: {
       company: COMPANY.optional(), topic: z.string().optional(), status: STATUS.optional(),
@@ -55,20 +55,20 @@ export function createMcpServer(backend) {
   }, wrap(({ include_done, ...f }) => backend.listTasks({ ...f, includeDone: include_done ?? false })))
 
   server.registerTool('get_task', {
-    title: 'Aufgabe im Detail',
+    title: 'Task details',
     description: 'One task with all steps (ids, status, notes), comments and history.',
     inputSchema: { id: z.number().int() },
     annotations: { readOnlyHint: true },
   }, wrap(({ id }) => backend.getTask(id)))
 
   server.registerTool('create_task', {
-    title: 'Aufgabe anlegen und in Schritte aufteilen',
+    title: 'Create task and break it into steps',
     description:
       'Create a task (project) and its steps. Break the goal into 5–14 concrete, checkable steps in the ' +
       'order they are done: clarify goal/scope and gather material first, then the work itself, then ' +
       'checks, review and approval by everyone involved, then publishing/upload/print and, where useful, ' +
       'evaluation. Make the steps specific to the company and task, not generic. Give a clear title, e.g. ' +
-      '"Betonzaun Produktkatalog 2027". Typical sequences for reference:\n' +
+      '"Betonzaun Product Catalogue 2027". Typical sequences for reference:\n' +
       Object.values(TEMPLATES).map((t) => `- ${t.label}: ${t.steps.join(' → ')}`).join('\n'),
     inputSchema: {
       title: z.string().min(1),
@@ -84,7 +84,7 @@ export function createMcpServer(backend) {
   }, wrap((args) => backend.createTask(args, 'claude')))
 
   server.registerTool('update_task', {
-    title: 'Aufgabe ändern',
+    title: 'Change task',
     description: 'Change a task: title, description, company, topic, owner, due date, or status (e.g. blocked) with a note. ' +
       'Status follows the steps automatically (all steps done → done), so normally update steps instead.',
     inputSchema: {
@@ -95,7 +95,7 @@ export function createMcpServer(backend) {
   }, wrap(({ id, ...rest }) => backend.updateTask(id, rest, 'claude')))
 
   server.registerTool('add_subtasks', {
-    title: 'Schritte hinzufügen',
+    title: 'Add steps',
     description: 'Add steps to a task. position (0-based) inserts them before that step; default: at the end.',
     inputSchema: {
       task_id: z.number().int(),
@@ -105,7 +105,7 @@ export function createMcpServer(backend) {
   }, wrap(({ task_id, subtasks, position }) => backend.addSubtasks(task_id, subtasks, { position, source: 'claude' })))
 
   server.registerTool('update_subtask', {
-    title: 'Schritt aktualisieren',
+    title: 'Update step',
     description: 'Tick off or change one step: status (open, in_progress, blocked, done), note, title, or move it ' +
       '(move: up/down, or position). Use the step id from get_task.',
     inputSchema: {
@@ -115,22 +115,22 @@ export function createMcpServer(backend) {
   }, wrap(({ id, ...rest }) => backend.updateSubtask(id, rest, 'claude')))
 
   server.registerTool('delete_subtask', {
-    title: 'Schritt löschen',
+    title: 'Delete step',
     description: 'Remove a step that is not needed. Only when the user agrees.',
     inputSchema: { id: z.number().int() },
     annotations: { destructiveHint: true },
   }, wrap(({ id }) => backend.deleteSubtask(id, 'claude')))
 
   server.registerTool('add_comment', {
-    title: 'Kommentar schreiben',
+    title: 'Write comment',
     description: 'Comment on a task or on one of its steps (subtask_id): decisions, feedback, links, open questions.',
     inputSchema: { task_id: z.number().int(), body: z.string().min(1), subtask_id: z.number().int().optional() },
   }, wrap(({ task_id, ...rest }) => backend.addComment(task_id, rest, 'claude')))
 
   server.registerTool('post_ads_performance', {
-    title: 'Ads-Performance melden',
+    title: 'Report ads performance',
     description: 'File the ad performance of one channel for one week (e.g. from a Google Ads or Meta report). ' +
-      'The spend counts towards "Ausgaben" in the weekly report for that channel unless the channel is ' +
+      'The spend counts towards "Spend" in the weekly report for that channel unless the channel is ' +
       'connected live by API. Posting again for the same channel and week replaces the earlier figures.',
     inputSchema: {
       company: REPORT_COMPANY,
@@ -143,21 +143,21 @@ export function createMcpServer(backend) {
       top_campaigns: z.array(z.object({
         name: z.string(), spend: z.number(), clicks: z.number().optional(), conversions: z.number().optional(),
       })).optional(),
-      summary: z.string().optional().describe('Short German summary: what went well, what not, next steps'),
+      summary: z.string().optional().describe('Short English summary: what went well, what not, next steps'),
       metrics: z.record(z.string(), z.union([z.number(), z.string()])).optional()
         .describe('Further figures for the report, e.g. {"CTR": "4,1 %", "CPC": 1.23}'),
     },
   }, wrap(({ company, channel, period_start, period_end, summary, metrics, ...figures }) => backend.addUpdate({
     company, kind: 'ads_performance', channel, period_start, period_end,
-    title: `Ads-Performance ${channelLabel(channel)}`, body: summary ?? '',
+    title: `Ads performance ${channelLabel(channel)}`, body: summary ?? '',
     data: { ...figures, ...(metrics ? { metrics } : {}) },
   }, 'claude')))
 
   server.registerTool('post_update', {
-    title: 'Update / Notiz melden',
+    title: 'Post update / note',
     description: 'File a note or report for the weekly report (status update, finding, sales figures, leads …). ' +
       'kind "sales" with data {revenue, orders} is used as shop sales when Shopify is not connected. ' +
-      'data.metrics {"Name": value} adds rows to "Weitere Kennzahlen".',
+      'data.metrics {"Name": value} adds rows to "Further metrics".',
     inputSchema: {
       company: REPORT_COMPANY,
       title: z.string().min(1), body: z.string().optional(),
@@ -169,13 +169,13 @@ export function createMcpServer(backend) {
   }, wrap((args) => backend.addUpdate(args, 'claude')))
 
   server.registerTool('add_cost', {
-    title: 'Kosten erfassen',
+    title: 'Record cost',
     description: 'Record a spend that no connected channel covers (agency, other ad network, tools, print …).',
     inputSchema: { company: REPORT_COMPANY, date: DATE, category: z.string().min(1), amount: z.number(), note: z.string().optional() },
   }, wrap((args) => backend.addCost(args, 'claude')))
 
   server.registerTool('get_weekly_report', {
-    title: 'Wochenbericht abrufen',
+    title: 'Get weekly report',
     description: 'One company\'s weekly report as data: sales, spend per channel, ROAS, tasks, updates. ' +
       'week = any date in the week; default: last complete week.',
     inputSchema: { company: REPORT_COMPANY, week: DATE.optional() },
@@ -183,7 +183,7 @@ export function createMcpServer(backend) {
   }, wrap(({ company, week }) => backend.buildReport(week, company)))
 
   server.registerTool('send_weekly_report', {
-    title: 'Wochenbericht senden',
+    title: 'Send weekly report',
     description: 'E-mail one company\'s weekly report now. Only when the user asks for it. Without "to" it goes to that ' +
       'company\'s configured recipients (Wattstone GmbH: bm@wattstone.de, Betonga GmbH: bm@betonga.de by default).',
     inputSchema: { company: REPORT_COMPANY, week: DATE.optional(), to: z.array(z.string().email()).optional() },

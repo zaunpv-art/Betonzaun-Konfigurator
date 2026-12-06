@@ -63,8 +63,8 @@ export function localMidnightISO(dateStr) {
 export function describeWeek(start) {
   const end = addDays(start, 6)
   const { week, year } = isoWeek(start)
-  const fmt = (s) => s.split('-').reverse().join('.')
-  return { start, end, label: `KW ${week} / ${year}`, range: `${fmt(start)} – ${fmt(end)}` }
+  const fmt = (s) => s.split('-').reverse().join('/')
+  return { start, end, label: `Week ${week} / ${year}`, range: `${fmt(start)} – ${fmt(end)}` }
 }
 
 export function isDateStr(s) {

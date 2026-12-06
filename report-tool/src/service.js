@@ -102,7 +102,7 @@ function insertSubtasks(taskId, steps, source, { at } = {}) {
     ins.run(taskId, pos + i, titles[i], status, str(typeof s === 'object' ? s?.note : '', 2000), status)
   })
   renumber(taskId)
-  if (source) logEvent(taskId, null, `${titles.length} Schritt(e) hinzugefügt`, source)
+  if (source) logEvent(taskId, null, `${titles.length} step(s) added`, source)
 }
 
 function renumber(taskId) {
@@ -130,7 +130,7 @@ function syncStatus(taskId, source) {
   if (next === task.status) return
   getDb().prepare(`UPDATE tasks SET status = ?, updated_at = ${NOW}, done_at = ${next === 'done' ? NOW : 'NULL'} WHERE id = ?`)
     .run(next, taskId)
-  logEvent(taskId, next, next === 'done' ? 'Alle Schritte erledigt' : '', source)
+  logEvent(taskId, next, next === 'done' ? 'All steps done' : '', source)
 }
 
 function checkCompanyTopic(input) {
@@ -233,8 +233,8 @@ export function updateSubtask(id, input, source = 'web') {
     order.forEach((sid, i) => upd.run(i, sid))
   }
   if (statusChanged) {
-    const label = { done: 'erledigt', in_progress: 'begonnen', blocked: 'blockiert', open: 'wieder offen' }[input.status]
-    logEvent(st.task_id, null, `Schritt „${fields.title ?? st.title}“ ${label}${fields.note ? ': ' + fields.note : ''}`, source)
+    const label = { done: 'done', in_progress: 'started', blocked: 'blocked', open: 'reopened' }[input.status]
+    logEvent(st.task_id, null, `Step "${fields.title ?? st.title}" ${label}${fields.note ? ': ' + fields.note : ''}`, source)
     syncStatus(st.task_id, source)
   }
   touchTask(st.task_id)
@@ -532,9 +532,9 @@ export async function buildReport(week, company) {
     // Figures-only posts (ads, sales) already show in the tables above
     updates: cur.updates.filter((u) => u.body || !['ads_performance', 'sales'].includes(u.kind)),
     sources: {
-      shopify: shopifyConfigured(rc.shopify) ? 'api' : (cur.sales?.source ?? 'nicht verbunden'),
-      google_ads: googleAdsConfigured(rc.googleAds) ? 'api' : (cur.channels.find((c) => c.id === 'google_ads')?.source ?? 'nicht verbunden'),
-      meta_ads: metaConfigured(rc.meta) ? 'api' : (cur.channels.find((c) => c.id === 'meta_ads')?.source ?? 'nicht verbunden'),
+      shopify: shopifyConfigured(rc.shopify) ? 'api' : (cur.sales?.source ?? 'not connected'),
+      google_ads: googleAdsConfigured(rc.googleAds) ? 'api' : (cur.channels.find((c) => c.id === 'google_ads')?.source ?? 'not connected'),
+      meta_ads: metaConfigured(rc.meta) ? 'api' : (cur.channels.find((c) => c.id === 'meta_ads')?.source ?? 'not connected'),
     },
     errors: cur.errors,
   }

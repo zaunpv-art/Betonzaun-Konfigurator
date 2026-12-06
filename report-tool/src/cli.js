@@ -38,7 +38,7 @@ if (cmd === 'send') {
   let n = 0
   for (const it of items) {
     if (existing.has(it.title)) continue
-    const t = createTask({ ...it, status: 'done', note: 'Aus Rechnung importiert',
+    const t = createTask({ ...it, status: 'done', note: 'Imported from invoice',
       subtasks: it.subtasks.map((title) => ({ title, status: 'done' })) }, 'import')
     // Unknown completion date: keep it out of "this week" in the report
     const { getDb } = await import('./db.js')
