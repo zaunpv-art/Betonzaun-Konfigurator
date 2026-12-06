@@ -22,6 +22,14 @@ npm start              # http://localhost:8787
 npm test
 ```
 
+## Look
+
+Styled after wattstone.de: near-black `#1b1b1b`, signal yellow `#ffe24d`, warm
+off-white `#f4f4f1`, Inter, rounded corners. Logo: `src/web/logo.png` (light
+backgrounds) and `src/web/logo-light.png` (dark backgrounds, used in the e-mail,
+where it is embedded so it shows without loading anything). Replace those two
+files to change the logo; `COMPANY_NAME` sets the name.
+
 ## Where the numbers come from
 
 | Figure | Live source (if configured) | Otherwise |

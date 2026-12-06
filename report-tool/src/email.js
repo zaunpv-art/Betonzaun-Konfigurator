@@ -3,6 +3,7 @@
  * show it properly) plus a plain-text part, sent over SMTP.
  */
 import nodemailer from 'nodemailer'
+import { readFileSync } from 'node:fs'
 import { config } from './config.js'
 import { getDb } from './db.js'
 import { buildReport } from './service.js'
@@ -19,118 +20,133 @@ const pct = (n) => (n == null ? '' : `${n >= 0 ? '+' : ''}${num(n * 100, 0)} %`)
 const SOURCE_LABEL = { api: 'live', claude: 'von Claude', manual: 'manuell', shopify: 'live' }
 const STATUS_LABEL = { done: 'Erledigt', in_progress: 'In Arbeit', blocked: 'Blockiert', open: 'Offen' }
 
-function changeCell(n, invert = false) {
+// Wattstone look: near-black, signal yellow, warm off-white, Inter, rounded corners
+const C = { ink: '#1b1b1b', yellow: '#ffe24d', bg: '#f4f4f1', line: '#ebebe8', muted: '#62625e', good: '#279a4b', bad: '#d64242' }
+const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+
+function changeCell(n, invert = false, dark = false) {
   if (n == null) return ''
   const good = invert ? n < 0 : n > 0
-  const color = n === 0 ? '#6b7280' : good ? '#15803d' : '#b91c1c'
-  return `<div style="font-size:12px;color:${color};margin-top:2px">${esc(pct(n))} ggü. Vorwoche</div>`
+  const color = n === 0 ? (dark ? '#bdbdb8' : C.muted) : good ? (dark ? C.yellow : C.good) : (dark ? '#ff8a80' : C.bad)
+  return `<div style="font-size:12px;color:${color};margin-top:4px;font-weight:600">${esc(pct(n))} <span style="font-weight:400;color:${dark ? '#bdbdb8' : C.muted}">ggü. Vorwoche</span></div>`
 }
 
-function kpi(label, value, sub = '') {
-  return `<td style="padding:12px;border:1px solid #e5e7eb;border-radius:6px;vertical-align:top;width:25%">
-    <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em">${esc(label)}</div>
-    <div style="font-size:22px;font-weight:700;color:#111827;margin-top:4px">${esc(value)}</div>${sub}</td>`
+function kpi(label, value, sub = '', dark = false) {
+  const bg = dark ? C.ink : '#ffffff'
+  return `<td style="padding:4px;width:25%;vertical-align:top"><div style="background:${bg};border:1px solid ${dark ? C.ink : C.line};border-radius:12px;padding:14px">
+    <div style="font-size:11px;color:${dark ? '#bdbdb8' : C.muted};text-transform:uppercase;letter-spacing:.06em;font-weight:600">${esc(label)}</div>
+    <div style="font-size:21px;font-weight:800;color:${dark ? C.yellow : C.ink};margin-top:4px;letter-spacing:-.01em">${esc(value)}</div>${sub}</div></td>`
 }
 
-const h2 = (t) => `<h2 style="font-size:16px;color:#111827;margin:28px 0 8px;border-bottom:2px solid #111827;padding-bottom:4px">${esc(t)}</h2>`
-const th = (t, right) => `<th style="text-align:${right ? 'right' : 'left'};font-size:12px;color:#6b7280;padding:6px 8px;border-bottom:1px solid #e5e7eb">${esc(t)}</th>`
-const td = (t, right) => `<td style="text-align:${right ? 'right' : 'left'};font-size:14px;padding:6px 8px;border-bottom:1px solid #f3f4f6">${t}</td>`
+const h2 = (t) => `<h2 style="font-size:17px;font-weight:800;color:${C.ink};margin:30px 0 10px;letter-spacing:-.01em">
+  <span style="background:linear-gradient(transparent 58%,${C.yellow} 58%);padding:0 2px">${esc(t)}</span></h2>`
+const th = (t, right) => `<th style="text-align:${right ? 'right' : 'left'};font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:${C.muted};padding:6px 8px;border-bottom:1px solid ${C.line}">${esc(t)}</th>`
+const td = (t, right) => `<td style="text-align:${right ? 'right' : 'left'};font-size:14px;padding:7px 8px;border-bottom:1px solid ${C.line}">${t}</td>`
+const pill = (t) => `<span style="display:inline-block;background:${C.yellow};color:${C.ink};font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:4px">${esc(t)}</span>`
+const small = (t) => `<span style="color:${C.muted};font-size:12px">${t}</span>`
 
-export function renderHtml(r) {
+/** logoSrc: 'cid:…' when sent (embedded), a URL for the browser preview */
+export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` } = {}) {
   const c = r.currency
   const s = r.sales
   const parts = []
 
-  parts.push(`<table role="presentation" width="100%" cellspacing="8" cellpadding="0"><tr>
-    ${kpi('Umsatz Shop', s ? money(s.revenue, c) : 'keine Daten', changeCell(r.change.revenue))}
+  parts.push(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 -4px"><tr>
+    ${kpi('Umsatz Shop', s ? money(s.revenue, c) : 'keine Daten', changeCell(r.change.revenue, false, true), true)}
     ${kpi('Bestellungen', s ? num(s.orders) : '–', changeCell(r.change.orders))}
-    ${kpi('Ausgaben gesamt', money(r.spend.total, c), changeCell(r.change.spend, true))}
-    ${kpi('ROAS', r.kpis.roas == null ? '–' : `${num(r.kpis.roas, 2)}×`, '<div style="font-size:12px;color:#6b7280;margin-top:2px">Umsatz ÷ Werbekosten</div>')}
+    ${kpi('Ausgaben', money(r.spend.total, c), changeCell(r.change.spend, true))}
+    ${kpi('ROAS', r.kpis.roas == null ? '–' : `${num(r.kpis.roas, 2)}×`, `<div style="font-size:12px;color:${C.muted};margin-top:4px">Umsatz ÷ Werbekosten</div>`)}
   </tr></table>`)
 
-  // Sales
   parts.push(h2('Verkäufe über den Shop'))
   if (s) {
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">
-      <tr>${td('Bestellungen')}${td(num(s.orders), true)}</tr>
-      <tr>${td('Umsatz (brutto inkl. Versand, abzgl. Erstattungen)')}${td(money(s.revenue, c), true)}</tr>
+      <tr>${td('Bestellungen')}${td(`<b>${num(s.orders)}</b>`, true)}</tr>
+      <tr>${td(`Umsatz ${small('brutto inkl. Versand, abzgl. Erstattungen')}`)}${td(`<b>${money(s.revenue, c)}</b>`, true)}</tr>
       <tr>${td('Ø Bestellwert')}${td(money(s.aov, c), true)}</tr>
       <tr>${td('davon über den Zaun-Konfigurator')}${td(`${num(s.configuratorOrders)} Best. · ${money(s.configuratorRevenue, c)}`, true)}</tr>
       <tr>${td('Werbekosten je Bestellung')}${td(money(r.kpis.cost_per_order, c), true)}</tr>
     </table>`)
   } else {
-    parts.push('<p style="color:#6b7280">Keine Verkaufsdaten – Shopify ist noch nicht verbunden.</p>')
+    parts.push(`<p style="color:${C.muted}">Keine Verkaufsdaten – Shopify ist noch nicht verbunden.</p>`)
   }
 
-  // Spend
   parts.push(h2('Ausgaben'))
-  const rows = r.spend.channels.map((ch) => `<tr>${td(`${esc(ch.name)} <span style="color:#9ca3af;font-size:12px">(${SOURCE_LABEL[ch.source] ?? ch.source})</span>`)}
+  const rows = r.spend.channels.map((ch) => `<tr>${td(`${esc(ch.name)} ${small(`(${SOURCE_LABEL[ch.source] ?? ch.source})`)}`)}
     ${td(num(ch.clicks), true)}${td(num(ch.conversions, 1), true)}${td(money(ch.spend, c), true)}</tr>`)
   for (const cost of r.spend.costs) {
-    rows.push(`<tr>${td(`${esc(cost.category)}${cost.note ? ` <span style="color:#9ca3af;font-size:12px">${esc(cost.note)}</span>` : ''}`)}${td('')}${td('')}${td(money(cost.amount, c), true)}</tr>`)
+    rows.push(`<tr>${td(`${esc(cost.category)}${cost.note ? ' ' + small(esc(cost.note)) : ''}`)}${td('')}${td('')}${td(money(cost.amount, c), true)}</tr>`)
   }
   if (rows.length) {
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">
-      <tr>${th('Posten')}${th('Klicks', 1)}${th('Conversions', 1)}${th('Kosten', 1)}</tr>${rows.join('')}
-      <tr><td colspan="3" style="font-size:14px;font-weight:700;padding:8px">Summe</td>
-          <td style="text-align:right;font-size:14px;font-weight:700;padding:8px">${money(r.spend.total, c)}</td></tr>
+      <tr>${th('Posten')}${th('Klicks', 1)}${th('Conv.', 1)}${th('Kosten', 1)}</tr>${rows.join('')}
+      <tr><td colspan="3" style="font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:#fff;border-radius:10px 0 0 10px">Summe</td>
+          <td style="text-align:right;font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:${C.yellow};border-radius:0 10px 10px 0">${money(r.spend.total, c)}</td></tr>
     </table>`)
     const top = r.spend.channels.flatMap((ch) => (ch.topCampaigns ?? []).map((k) => ({ ...k, ch: ch.name })))
     if (top.length) {
-      parts.push(`<p style="font-size:12px;color:#6b7280;margin:12px 0 4px">Top-Kampagnen</p>
+      parts.push(`<p style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:${C.muted};margin:18px 0 4px">Top-Kampagnen</p>
         <table width="100%" cellspacing="0" cellpadding="0">${top.map((k) =>
-          `<tr>${td(`${esc(k.name)} <span style="color:#9ca3af;font-size:12px">${esc(k.ch)}</span>`)}${td(num(k.conversions, 1) + ' Conv.', true)}${td(money(Number(k.spend), c), true)}</tr>`).join('')}</table>`)
+          `<tr>${td(`${esc(k.name)} ${small(esc(k.ch))}`)}${td(num(k.conversions, 1) + ' Conv.', true)}${td(money(Number(k.spend), c), true)}</tr>`).join('')}</table>`)
     }
   } else {
-    parts.push('<p style="color:#6b7280">Für diese Woche wurden noch keine Ausgaben erfasst.</p>')
+    parts.push(`<p style="color:${C.muted}">Für diese Woche wurden noch keine Ausgaben erfasst.</p>`)
   }
 
-  // Further figures
   const metrics = Object.entries(r.metrics ?? {})
   if (metrics.length) {
     parts.push(h2('Weitere Kennzahlen'))
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">${metrics.map(([k, v]) =>
-      `<tr>${td(esc(k))}${td(esc(typeof v === 'number' ? num(v, 2) : v), true)}</tr>`).join('')}</table>`)
+      `<tr>${td(esc(k))}${td(`<b>${esc(typeof v === 'number' ? num(v, 2) : v)}</b>`, true)}</tr>`).join('')}</table>`)
   }
 
-  // Tasks
   parts.push(h2('Aufgaben'))
-  const taskList = (title, list) => !list.length ? '' : `<p style="font-size:13px;font-weight:700;margin:12px 0 4px">${esc(title)} (${list.length})</p>
-    <ul style="margin:0;padding-left:20px">${list.map((t) => `<li style="font-size:14px;margin:3px 0">${esc(t.title)}${t.owner ? ` <span style="color:#6b7280">– ${esc(t.owner)}</span>` : ''}${t.last_note ? `<br><span style="font-size:12px;color:#6b7280">${esc(t.last_note)}</span>` : ''}</li>`).join('')}</ul>`
+  const taskList = (title, list) => !list.length ? '' : `<p style="font-size:13px;font-weight:800;margin:14px 0 6px">${esc(title)}${pill(list.length)}</p>
+    ${list.map((t) => `<div style="border:1px solid ${C.line};border-radius:10px;padding:8px 12px;margin:0 0 6px;font-size:14px">
+      <b>${esc(t.title)}</b>${t.owner ? ` ${small('– ' + esc(t.owner))}` : ''}${t.last_note ? `<div style="font-size:12px;color:${C.muted};margin-top:2px">${esc(t.last_note)}</div>` : ''}</div>`).join('')}`
   const taskHtml = [
     taskList('Diese Woche erledigt', r.tasks.done),
     taskList('In Arbeit', r.tasks.in_progress),
     taskList('Blockiert', r.tasks.blocked),
     taskList('Offen', r.tasks.open),
   ].join('')
-  parts.push(taskHtml || '<p style="color:#6b7280">Keine Aufgaben erfasst.</p>')
+  parts.push(taskHtml || `<p style="color:${C.muted}">Keine Aufgaben erfasst.</p>`)
 
-  // Updates
   if (r.updates.length) {
     parts.push(h2('Updates & Berichte'))
     for (const u of r.updates) {
-      parts.push(`<div style="margin:10px 0;padding:10px 12px;background:#f9fafb;border-left:3px solid #9ca3af">
-        <div style="font-size:14px;font-weight:700">${esc(u.title)}</div>
-        ${u.body ? `<div style="font-size:13px;color:#374151;white-space:pre-wrap;margin-top:4px">${esc(u.body)}</div>` : ''}
+      parts.push(`<div style="margin:10px 0;padding:12px 14px;background:${C.bg};border-radius:10px;border-left:4px solid ${C.yellow}">
+        <div style="font-size:14px;font-weight:800">${esc(u.title)}</div>
+        ${u.body ? `<div style="font-size:13px;color:#333;white-space:pre-wrap;margin-top:4px">${esc(u.body)}</div>` : ''}
       </div>`)
     }
   }
 
   if (r.errors.length) {
-    parts.push(`<p style="font-size:12px;color:#b91c1c;margin-top:24px">Hinweis: ${r.errors.map(esc).join(' · ')}</p>`)
+    parts.push(`<p style="font-size:12px;color:${C.bad};margin-top:24px">Hinweis: ${r.errors.map(esc).join(' · ')}</p>`)
   }
 
+  const link = `${config.publicUrl}/?week=${r.week.start}`
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(subject(r))}</title></head>
-<body style="margin:0;background:#f3f4f6;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
+<body style="margin:0;background:${C.bg};font-family:${FONT};color:${C.ink}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;background:#fff;border-radius:8px">
-<tr><td style="padding:24px 28px">
-  <div style="font-size:12px;color:#6b7280">${esc(r.company)} · Wochenbericht</div>
-  <h1 style="font-size:22px;margin:4px 0 2px">${esc(r.week.label)}</h1>
-  <div style="font-size:14px;color:#6b7280;margin-bottom:16px">${esc(r.week.range)}</div>
+<table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;background:#fff;border-radius:14px;overflow:hidden">
+<tr><td style="background:${C.ink};padding:22px 28px">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+    <td><img src="${esc(logoSrc)}" alt="${esc(r.company)}" height="28" style="height:28px;display:block;border:0"></td>
+    <td align="right"><span style="display:inline-block;background:${C.yellow};color:${C.ink};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px">Wochenbericht</span></td>
+  </tr></table>
+  <h1 style="font-size:30px;font-weight:800;margin:20px 0 2px;color:#fff;letter-spacing:-.02em">${esc(r.week.label.split(' / ')[0])} <span style="color:${C.yellow}">/ ${esc(r.week.label.split(' / ')[1] ?? '')}</span></h1>
+  <div style="font-size:14px;color:#bdbdb8">${esc(r.week.range)}</div>
+</td></tr>
+<tr><td style="padding:22px 28px 8px">
   ${parts.join('\n')}
-  <p style="font-size:12px;color:#9ca3af;margin-top:28px">Live-Ansicht: <a href="${esc(config.publicUrl)}/?week=${esc(r.week.start)}" style="color:#6b7280">${esc(config.publicUrl)}</a></p>
-</td></tr></table></td></tr></table></body></html>`
+</td></tr>
+<tr><td style="padding:16px 28px 28px">
+  <a href="${esc(link)}" style="display:inline-block;background:${C.yellow};color:${C.ink};font-weight:800;font-size:14px;text-decoration:none;border-radius:10px;padding:12px 18px">Live-Ansicht öffnen →</a>
+</td></tr>
+<tr><td style="background:${C.ink};color:#bdbdb8;font-size:11px;padding:12px 28px">${esc(r.company)} · automatisch erstellt am ${esc(new Date(r.generated_at).toLocaleDateString('de-DE'))}</td></tr>
+</table></td></tr></table></body></html>`
 }
 
 export function renderText(r) {
@@ -186,7 +202,8 @@ export async function sendReport({ week, to, kind = 'manual' } = {}) {
     cc: to?.length ? undefined : config.cc,
     subject: subject(report),
     text: renderText(report),
-    html: renderHtml(report),
+    html: renderHtml(report, { logoSrc: 'cid:logo@report' }),
+    attachments: [{ filename: 'logo.png', cid: 'logo@report', content: readFileSync(new URL('./web/logo-light.png', import.meta.url)) }],
   })
   getDb().prepare('INSERT INTO reports (week_start, kind, recipients, data) VALUES (?, ?, ?, ?)')
     .run(report.week.start, kind, recipients.join(', '), JSON.stringify(report))

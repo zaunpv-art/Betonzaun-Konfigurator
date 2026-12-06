@@ -4,71 +4,102 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wochenbericht</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
+  /* Wattstone look: near-black, signal yellow, warm off-white, Inter, rounded */
   :root {
-    --bg: #f4f5f7; --card: #fff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
-    --accent: #1f2937; --good: #15803d; --bad: #b91c1c; --warn: #b45309; --radius: 10px;
+    --ink: #1b1b1b; --yellow: #ffe24d; --yellow-dark: #f5d800; --bg: #f4f4f1; --card: #fff;
+    --line: #ebebe8; --muted: #62625e; --good: #279a4b; --bad: #d64242; --radius: 12px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
-  body.embed header .brand { display: none; }
-  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 16px; }
-  .brand { font-size: 12px; color: var(--muted); }
-  h1 { font-size: 22px; margin: 0; }
-  h2 { font-size: 15px; margin: 0 0 10px; }
-  .range { color: var(--muted); }
+  body { margin: 0; font: 14px/1.5 Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); }
+  .topbar { background: var(--ink); color: #fff; font-size: 12px; padding: 7px 16px; text-align: center; }
+  .topbar .badge { background: var(--yellow); color: var(--ink); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 9px; margin-right: 8px; font-size: 11px; }
+  .topbar b { color: var(--yellow); }
+  .nav { background: #fff; border-bottom: 1px solid var(--line); }
+  .nav .in { max-width: 1180px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .nav img { height: 26px; display: block; }
+  .nav .sub { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  body.embed .topbar, body.embed .nav { display: none; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; justify-content: space-between; margin-bottom: 20px; }
+  .brand { display: none; }
+  h1 { font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; margin: 0; }
+  h1 .hl { background: linear-gradient(transparent 60%, var(--yellow) 60%); padding: 0 4px; }
+  h2 { font-size: 17px; font-weight: 800; letter-spacing: -.01em; margin: 0 0 12px; }
+  .range { color: var(--muted); margin-top: 6px; font-weight: 500; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  button, select, input, textarea { font: inherit; }
-  button { border: 1px solid var(--line); background: var(--card); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
-  button:hover { border-color: #9ca3af; }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { border: 1px solid var(--ink); background: #fff; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: background .15s, transform .05s; }
+  button:hover { background: var(--bg); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--yellow); color: var(--ink); border-color: var(--yellow); font-weight: 800; }
+  button.primary:hover { background: var(--yellow-dark); border-color: var(--yellow-dark); }
+  button.dark { background: var(--ink); color: #fff; }
+  button.dark:hover { background: #000; }
   button:disabled { opacity: .5; cursor: default; }
-  input, select, textarea { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: #fff; }
+  input, select, textarea { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; border-color: var(--ink); }
   textarea { width: 100%; min-height: 60px; resize: vertical; }
-  .grid { display: grid; gap: 12px; }
-  .kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 12px; }
-  .two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin-bottom: 12px; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .kpi .value { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .kpi .sub { font-size: 12px; color: var(--muted); }
-  .up { color: var(--good); } .down { color: var(--bad); }
+  .grid { display: grid; gap: 14px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 14px; }
+  .two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
+  .kpi .value { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.hero { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .kpi.hero .value { color: var(--yellow); }
+  .kpi.hero .label, .kpi.hero .sub { color: #bdbdb8; }
+  .kpi.hero .up { color: var(--yellow); } .kpi.hero .down { color: #ff8a80; }
+  .up { color: var(--good); font-weight: 700; } .down { color: var(--bad); font-weight: 700; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-  td { padding: 6px 4px; border-bottom: 1px solid #f1f2f4; vertical-align: top; }
+  th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  tfoot td { font-weight: 700; border-bottom: 0; }
-  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #eef0f3; color: var(--muted); margin-left: 4px; }
-  .tag.api { background: #dcfce7; color: var(--good); }
-  .tag.claude { background: #ede9fe; color: #6d28d9; }
+  tfoot td { font-weight: 800; border-bottom: 0; font-size: 15px; padding-top: 12px; }
+  tfoot td.n { background: var(--yellow); border-radius: 8px; padding: 6px 10px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
+  .tag.api { background: #e3f3e7; color: var(--good); }
+  .tag.claude { background: var(--ink); color: var(--yellow); }
   .muted { color: var(--muted); }
   .board { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-  .col h3 { font-size: 13px; margin: 0 0 8px; display: flex; justify-content: space-between; }
-  .task { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; }
-  .task .t { font-weight: 600; }
+  .col { background: var(--bg); border-radius: 12px; padding: 10px; }
+  .col h3 { font-size: 13px; font-weight: 800; margin: 2px 2px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .col h3 .count { background: var(--ink); color: var(--yellow); border-radius: 999px; font-size: 11px; padding: 1px 8px; }
+  .task { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+  .task .t { font-weight: 700; }
   .task .meta { font-size: 12px; color: var(--muted); }
-  .task .note { font-size: 12px; margin-top: 4px; color: #374151; white-space: pre-wrap; }
-  .task .actions { display: flex; gap: 6px; margin-top: 6px; }
-  .task select { font-size: 12px; padding: 2px 4px; }
-  .task button { font-size: 12px; padding: 2px 8px; }
-  .update { border-left: 3px solid #c4c8cf; padding: 6px 10px; margin-bottom: 10px; }
-  .update.claude { border-color: #8b5cf6; }
-  .update .t { font-weight: 600; }
-  .update .b { white-space: pre-wrap; font-size: 13px; color: #374151; }
-  .update .meta { font-size: 12px; color: var(--muted); }
-  details summary { cursor: pointer; color: var(--muted); margin-top: 8px; }
-  form.inline { display: grid; gap: 6px; margin-top: 8px; }
+  .task .note { font-size: 12px; margin-top: 6px; color: #333; white-space: pre-wrap; border-left: 3px solid var(--yellow); padding-left: 8px; }
+  .task .actions { display: flex; gap: 6px; margin-top: 8px; }
+  .task select { font-size: 12px; padding: 3px 6px; border-radius: 8px; }
+  .task button { font-size: 12px; padding: 3px 9px; border-radius: 8px; border-color: var(--line); }
+  .update { background: var(--bg); border-left: 4px solid #c9c9c3; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+  .update.claude { border-color: var(--yellow); }
+  .update .t { font-weight: 800; }
+  .update .b { white-space: pre-wrap; font-size: 13px; color: #333; margin-top: 2px; }
+  .update .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .update .meta button, td button { font-size: 11px; padding: 0 7px; border-color: var(--line); border-radius: 6px; }
+  details summary { cursor: pointer; color: var(--ink); font-weight: 700; margin-top: 10px; }
+  details summary::marker { color: var(--yellow-dark); }
+  form.inline { display: grid; gap: 8px; margin-top: 10px; }
   form.inline .row > * { flex: 1; }
-  .errors { background: #fef2f2; color: var(--bad); padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; display: none; }
-  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .errors { background: #fdecec; color: var(--bad); padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; display: none; font-weight: 600; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--yellow); font-weight: 700; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
-  .status-line { font-size: 12px; color: var(--muted); margin-top: 16px; }
-  code { background: #eef0f3; padding: 1px 4px; border-radius: 4px; font-size: 12px; word-break: break-all; }
-  .loading { opacity: .5; }
+  .status-line { font-size: 12px; color: var(--muted); margin-top: 18px; }
+  code { background: #fff; border: 1px solid var(--line); padding: 1px 5px; border-radius: 6px; font-size: 12px; word-break: break-all; }
+  .loading main { opacity: .55; }
+  @media (max-width: 600px) { h1 { font-size: 32px; } }
 </style>
 </head>
 <body>
+<div class="topbar"><span class="badge">Intern</span>Wochenbericht · Shop, Werbung &amp; Aufgaben – <b>jeden Montag</b> per E-Mail</div>
+<div class="nav"><div class="in">
+  <img src="logo.png" alt="Wattstone" id="logo">
+  <span class="sub">Report-Tool</span>
+</div></div>
 <main>
   <header>
     <div>
@@ -80,8 +111,8 @@
       <button id="prev" title="Vorwoche">←</button>
       <input type="date" id="weekPick" aria-label="Woche wählen">
       <button id="next" title="Nächste Woche">→</button>
-      <button id="previewBtn">E-Mail-Vorschau</button>
-      <button id="sendBtn" class="primary">Jetzt senden</button>
+      <button id="previewBtn" class="dark">E-Mail-Vorschau</button>
+      <button id="sendBtn" class="primary">Jetzt senden →</button>
     </div>
   </header>
 
@@ -220,14 +251,16 @@ $('sendBtn').onclick = async () => {
 }
 
 // ─── Rendering ──────────────────────────────────────────────────────────────
-function kpi(label, value, sub) {
-  return `<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`
+function kpi(label, value, sub, hero) {
+  return `<div class="card kpi${hero ? ' hero' : ''}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`
 }
 
 function render(r) {
   currency = r.currency || 'EUR'
   $('brand').textContent = `${r.company} · Wochenbericht`
-  $('title').textContent = r.week.label
+  $('logo').alt = r.company
+  const [kw, yr] = r.week.label.split(' / ')
+  $('title').innerHTML = `<span class="hl">${esc(kw)}</span> / ${esc(yr ?? '')}`
   $('range').textContent = r.week.range
   $('weekPick').value = r.week.start
   document.title = `${r.week.label} – Wochenbericht`
@@ -239,7 +272,7 @@ function render(r) {
 
   const s = r.sales
   $('kpis').innerHTML =
-    kpi('Umsatz Shop', s ? money(s.revenue) : '–', s ? pct(r.change.revenue) : 'Shopify nicht verbunden') +
+    kpi('Umsatz Shop', s ? money(s.revenue) : '–', s ? pct(r.change.revenue) : 'Shopify nicht verbunden', true) +
     kpi('Bestellungen', s ? num(s.orders) : '–', s ? pct(r.change.orders) : '') +
     kpi('Ausgaben gesamt', money(r.spend.total), pct(r.change.spend, true)) +
     kpi('ROAS', r.kpis.roas == null ? '–' : num(r.kpis.roas, 2) + '×', 'Umsatz ÷ Werbekosten')
@@ -266,7 +299,7 @@ function render(r) {
   $('metrics').innerHTML = `<table>${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(typeof v === 'number' ? num(v, 2) : v)}</td></tr>`).join('')}</table>`
 
   $('board').innerHTML = Object.entries(STATUS).map(([key, label]) => `<div class="col">
-      <h3>${label}<span class="muted">${r.tasks[key].length}</span></h3>
+      <h3>${label}<span class="count">${r.tasks[key].length}</span></h3>
       ${r.tasks[key].map(taskCard).join('') || '<p class="muted" style="font-size:12px">–</p>'}
     </div>`).join('')
 

@@ -22,6 +22,11 @@ import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
 
 const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url), 'utf8')
+// Public: the logo has to load without a login (e-mail clients, login prompt)
+const ASSETS = {
+  '/logo.png': readFileSync(new URL('./web/logo.png', import.meta.url)),
+  '/logo-light.png': readFileSync(new URL('./web/logo-light.png', import.meta.url)),
+}
 const backend = { ...service, sendReport }
 
 const safeEqual = (a, b) => {
@@ -91,6 +96,10 @@ async function route(req, res) {
   const q = Object.fromEntries(url.searchParams)
 
   if (p === '/health') return send(res, 200, { ok: true })
+  if (req.method === 'GET' && ASSETS[p]) {
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' })
+    return res.end(ASSETS[p])
+  }
 
   const mcpMatch = p.match(/^\/mcp(?:\/([^/]+))?$/)
   if (mcpMatch) {
@@ -109,7 +118,7 @@ async function route(req, res) {
   const m = req.method
 
   if (m === 'GET' && (p === '/' || p === '/embed')) return send(res, 200, DASHBOARD, 'text/html; charset=utf-8')
-  if (m === 'GET' && p === '/preview') return send(res, 200, renderHtml(await service.buildReport(q.week)), 'text/html; charset=utf-8')
+  if (m === 'GET' && p === '/preview') return send(res, 200, renderHtml(await service.buildReport(q.week), { logoSrc: 'logo-light.png' }), 'text/html; charset=utf-8')
 
   if (m === 'GET' && p === '/api/report') return send(res, 200, await service.buildReport(q.week))
   if (m === 'POST' && p === '/api/report/send') {

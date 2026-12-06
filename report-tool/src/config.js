@@ -22,7 +22,7 @@ export const config = {
   dbPath:    env('DB_PATH', path.join(ROOT, 'data', 'report.sqlite')),
   timeZone:  env('TIMEZONE', 'Europe/Berlin'),
   currency:  env('CURRENCY', 'EUR'),
-  company:   env('COMPANY_NAME', 'Betonzaun'),
+  company:   env('COMPANY_NAME', 'Wattstone'),
 
   // Access
   apiKey:        env('REPORT_API_KEY'),           // Bearer token for the API and for Claude (MCP)
