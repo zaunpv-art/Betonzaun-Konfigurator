@@ -6,7 +6,9 @@ process.env.DB_PATH = ':memory:'
 process.env.REPORT_API_KEY = 'test-key'
 process.env.DASHBOARD_PASSWORD = 'pw'
 process.env.PUBLIC_URL = 'http://localhost'
-for (const k of ['SHOPIFY_STORE_DOMAIN', 'GOOGLE_ADS_DEVELOPER_TOKEN', 'META_ACCESS_TOKEN', 'SMTP_HOST']) delete process.env[k]
+for (const k of Object.keys(process.env)) {
+  if (/^(WATTSTONE_|BETONGA_)|^(SHOPIFY_|GOOGLE_ADS_|META_|SMTP_)/.test(k)) delete process.env[k]
+}
 
 const dates = await import('../src/dates.js')
 const svc = await import('../src/service.js')
@@ -41,16 +43,24 @@ test('task lifecycle with history', () => {
 
 test('report uses Claude-posted ads and sales, latest post per channel wins', async () => {
   const week = '2026-11-30'
-  svc.addUpdate({ kind: 'ads_performance', channel: 'google_ads', title: 'old', period_start: week, data: { spend: 999 } }, 'claude')
-  svc.addUpdate({ kind: 'ads_performance', channel: 'google_ads', title: 'Ads KW 49', body: 'CPC gesunken', period_start: week,
+  const ws = { company: 'wattstone' }
+  svc.addUpdate({ ...ws, kind: 'ads_performance', channel: 'google_ads', title: 'old', period_start: week, data: { spend: 999 } }, 'claude')
+  svc.addUpdate({ ...ws, kind: 'ads_performance', channel: 'google_ads', title: 'Ads KW 49', body: 'CPC gesunken', period_start: week,
     data: { spend: 400, clicks: 800, conversions: 12, metrics: { CTR: '4,1 %' } } }, 'claude')
-  svc.addUpdate({ kind: 'ads_performance', channel: 'meta_ads', title: 'Meta', period_start: week, data: { spend: 100 } }, 'claude')
-  svc.addUpdate({ kind: 'sales', title: 'Verkäufe', period_start: week, data: { revenue: 5000, orders: 10, configurator_orders: 4 } })
-  svc.addUpdate({ kind: 'sales', title: 'Verkäufe Vorwoche', period_start: '2026-11-23', data: { revenue: 4000, orders: 8 } })
-  svc.addCost({ date: '2026-12-02', category: 'Agentur', amount: 250 })
-  svc.addCost({ date: '2026-12-08', category: 'Nächste Woche', amount: 1 })
+  svc.addUpdate({ ...ws, kind: 'ads_performance', channel: 'meta_ads', title: 'Meta', period_start: week, data: { spend: 100 } }, 'claude')
+  svc.addUpdate({ ...ws, kind: 'sales', title: 'Verkäufe', period_start: week, data: { revenue: 5000, orders: 10, configurator_orders: 4 } })
+  svc.addUpdate({ ...ws, kind: 'sales', title: 'Verkäufe Vorwoche', period_start: '2026-11-23', data: { revenue: 4000, orders: 8 } })
+  svc.addCost({ ...ws, date: '2026-12-02', category: 'Agentur', amount: 250 })
+  svc.addCost({ ...ws, date: '2026-12-08', category: 'Nächste Woche', amount: 1 })
+  // Betonga's figures stay in Betonga's report
+  svc.addUpdate({ company: 'betonga', kind: 'ads_performance', channel: 'google_ads', title: 'BG', period_start: week, data: { spend: 77 } }, 'claude')
+  svc.addCost({ company: 'betonga', date: '2026-12-02', category: 'Druck', amount: 30 })
+  assert.throws(() => svc.addCost({ date: '2026-12-02', category: 'x', amount: 1 }), /company must be/)
+  await assert.rejects(svc.buildReport('2026-12-03'), /company must be/)
 
-  const r = await svc.buildReport('2026-12-03')
+  const r = await svc.buildReport('2026-12-03', 'wattstone')
+  assert.equal(r.company_name, 'Wattstone GmbH')
+  assert.deepEqual(r.recipients, ['bm@wattstone.de'])
   assert.equal(r.week.start, week)
   assert.equal(r.spend.ads, 500)
   assert.equal(r.spend.other, 250)
@@ -71,31 +81,49 @@ test('report uses Claude-posted ads and sales, latest post per channel wins', as
   assert.match(html, /Google Ads/)
   assert.doesNotMatch(html, /<script/i)
   assert.match(renderText(r), /ROAS:\s+10x/)
+  assert.match(html, /#ffe24d/) // Wattstone yellow
+
+  const b = await svc.buildReport('2026-12-03', 'betonzaun') // old id still works
+  assert.equal(b.company, 'betonga')
+  assert.equal(b.company_name, 'Betonga GmbH')
+  assert.deepEqual(b.recipients, ['bm@betonga.de'])
+  assert.equal(b.spend.ads, 77)
+  assert.equal(b.spend.total, 107)
+  assert.equal(b.sales, null)
+  const bh = renderHtml(b)
+  assert.match(bh, /#e91e8c/) // Betonga magenta
+  assert.match(bh, /logo-betonga-light\.png/)
+  assert.doesNotMatch(bh, /#ffe24d;font-size:11px/)
 })
 
 test('report escapes HTML from posted text', async () => {
-  svc.addUpdate({ title: '<img src=x onerror=alert(1)>', period_start: '2026-11-30' })
-  const html = renderHtml(await svc.buildReport('2026-11-30'))
+  svc.addUpdate({ company: 'betonga', title: '<img src=x onerror=alert(1)>', period_start: '2026-11-30' })
+  const html = renderHtml(await svc.buildReport('2026-11-30', 'betonga'))
   assert.doesNotMatch(html, /<img src=x/)
 })
 
-test('scheduler sends once per week, only when due', async () => {
+test('scheduler sends each company once per week, only when due', async () => {
   const mon9 = new Date('2026-12-07T08:00:00Z') // Monday 09:00 Berlin
   const sun = new Date('2026-12-13T20:00:00Z') // Sunday after: last complete week is still 30 Nov
   assert.equal(isDue(new Date('2026-12-07T06:00:00Z')), false) // Monday 07:00
   assert.equal(isDue(mon9), true)
   const sent = []
-  const fake = async ({ week, kind }) => {
-    sent.push(week)
-    getDb().prepare('INSERT INTO reports (week_start, kind, recipients, data) VALUES (?, ?, ?, ?)').run(week, kind, 'boss@x', '{}')
-    return { week }
+  let failBetonga = true
+  const fake = async ({ company, week, kind }) => {
+    if (company === 'betonga' && failBetonga) { failBetonga = false; throw new Error('SMTP down') }
+    sent.push(`${company} ${week}`)
+    getDb().prepare('INSERT INTO reports (company, week_start, kind, recipients, data) VALUES (?, ?, ?, ?, ?)').run(company, week, kind, 'boss@x', '{}')
+    return { company, week }
   }
-  await tick(mon9, fake)
-  await tick(new Date('2026-12-07T08:05:00Z'), fake)
-  await tick(new Date('2026-12-09T08:05:00Z'), fake)
-  assert.deepEqual(sent, ['2026-11-30'])
-  await tick(sun, fake)
-  assert.deepEqual(sent, ['2026-11-30'])
+  const quiet = { error() {} }
+  await tick(mon9, fake, quiet) // Betonga fails, Wattstone goes out
+  assert.deepEqual(sent, ['wattstone 2026-11-30'])
+  await tick(new Date('2026-12-07T08:05:00Z'), fake, quiet) // retry: only Betonga
+  await tick(new Date('2026-12-09T08:05:00Z'), fake, quiet)
+  const both = ['wattstone 2026-11-30', 'betonga 2026-11-30']
+  assert.deepEqual(sent, both)
+  await tick(sun, fake, quiet)
+  assert.deepEqual(sent, both)
 })
 
 let server, base
@@ -125,8 +153,15 @@ test('HTTP API validation and CRUD', async () => {
   const patched = await fetch(`${base}/api/tasks/${created.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ status: 'blocked', note: 'wartet auf Fotos' }) })
   assert.equal((await patched.json()).status, 'blocked')
   assert.equal((await fetch(`${base}/api/tasks/99999`, { headers: h })).status, 404)
-  const report = await (await fetch(`${base}/api/report?week=2026-11-30`, { headers: h })).json()
+  const report = await (await fetch(`${base}/api/report?week=2026-11-30&company=betonga`, { headers: h })).json()
   assert.equal(report.week.label, 'KW 49 / 2026')
+  assert.equal(report.company_name, 'Betonga GmbH')
+  assert.equal((await fetch(`${base}/api/report?week=2026-11-30`, { headers: h })).status, 400)
+  const prev = await fetch(`${base}/preview?week=2026-11-30&company=betonga`, { headers: h })
+  assert.match(await prev.text(), /Betonga GmbH/)
+  const status = await (await fetch(`${base}/api/status`, { headers: h })).json()
+  assert.deepEqual(status.reports.wattstone.recipients, ['bm@wattstone.de'])
+  assert.deepEqual(status.reports.betonga.recipients, ['bm@betonga.de'])
 })
 
 async function mcp(path, body, auth = { Authorization: 'Bearer test-key' }) {
@@ -151,7 +186,7 @@ test('MCP connector: list tools and update a task as Claude', async () => {
   }
 
   const created = await mcp('/mcp/test-key', { jsonrpc: '2.0', id: 3, method: 'tools/call',
-    params: { name: 'create_task', arguments: { title: 'SEO Texte Holzzaun', company: 'betonzaun', topic: 'content',
+    params: { name: 'create_task', arguments: { title: 'SEO Texte Holzzaun', company: 'betonga', topic: 'content',
       subtasks: [{ title: 'Keywords' }, { title: 'Texte' }, { title: 'Freigabe' }] } } }, {})
   const task = JSON.parse(created.json.result.content[0].text)
   assert.equal(task.events.at(-1).source, 'claude')
@@ -168,9 +203,12 @@ test('MCP connector: list tools and update a task as Claude', async () => {
   assert.equal(noSteps.json.result.isError, true)
 
   const ads = await mcp('/mcp', { jsonrpc: '2.0', id: 4, method: 'tools/call',
-    params: { name: 'post_ads_performance', arguments: { channel: 'microsoft_ads', period_start: '2026-11-30', spend: 50, summary: 'Test' } } })
+    params: { name: 'post_ads_performance', arguments: { company: 'wattstone', channel: 'microsoft_ads', period_start: '2026-11-30', spend: 50, summary: 'Test' } } })
   assert.equal(ads.json.result.isError, undefined)
-  const r = await svc.buildReport('2026-11-30')
+  const noCompany = await mcp('/mcp', { jsonrpc: '2.0', id: 41, method: 'tools/call',
+    params: { name: 'add_cost', arguments: { date: '2026-11-30', category: 'x', amount: 1 } } })
+  assert.equal(noCompany.json.result.isError, true)
+  const r = await svc.buildReport('2026-11-30', 'wattstone')
   assert.equal(r.spend.ads, 550)
 
   const bad = await mcp('/mcp', { jsonrpc: '2.0', id: 5, method: 'tools/call',
@@ -188,7 +226,8 @@ test('projects: steps drive progress and status, reorder, comments', () => {
   assert.equal(t.status, 'open')
   assert.deepEqual(t.progress, { done: 0, total: 4, percent: 0, next_step: 'Bilder auswählen' })
   assert.equal(t.subtasks[2].note, 'A4 quer')
-  assert.equal(t.company_label, 'Betonga')
+  assert.equal(t.company_label, 'Betonga GmbH')
+  assert.equal(t.company, 'betonga')
 
   let u = svc.updateSubtask(t.subtasks[0].id, { status: 'done' })
   assert.equal(u.status, 'in_progress')            // first finished step starts the project
@@ -223,7 +262,7 @@ test('projects: steps drive progress and status, reorder, comments', () => {
 test('weekly report lists steps finished this week', async () => {
   const t = svc.createTask({ title: 'Winter-Newsletter', company: 'wattstone', topic: 'newsletter', subtasks: ['Konzept', 'Texte'] })
   svc.updateSubtask(t.subtasks[0].id, { status: 'done' })
-  const r = await svc.buildReport(dates.localDate())
+  const r = await svc.buildReport(dates.localDate(), 'wattstone')
   const row = r.tasks.in_progress.find((x) => x.id === t.id)
   assert.deepEqual(row.steps_done_this_week, ['Konzept'])
   assert.ok(r.tasks.steps_done >= 1)
@@ -252,5 +291,5 @@ test('Claude breakdown request and parsing', async () => {
   assert.equal(sent.body.output_config.format.type, 'json_schema')
   assert.equal(sent.body.fallbacks, 'default')
   assert.match(sent.headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/)
-  assert.match(sent.body.messages[0].content, /Firma: Betonga/)
+  assert.match(sent.body.messages[0].content, /Firma: Betonga GmbH/)
 })

@@ -8,10 +8,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { channelLabel } from '../channels.js'
-import { COMPANIES, TOPICS, TEMPLATES } from '../catalog.js'
+import { COMPANIES, REPORT_COMPANIES, TOPICS, TEMPLATES } from '../catalog.js'
 
 const STATUS = z.enum(['open', 'in_progress', 'blocked', 'done'])
 const COMPANY = z.enum(Object.keys(COMPANIES))
+const REPORT_COMPANY = z.enum(REPORT_COMPANIES)
+  .describe('Whose figures: wattstone (Wattstone GmbH, wattstone.de) or betonga (Betonga GmbH, betonzaun.de)')
 const TOPIC = z.string().describe(`One of: ${Object.entries(TOPICS).map(([id, t]) => `${id} (${t.label})`).join(', ')}`)
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD')
 
@@ -30,11 +32,13 @@ export function createMcpServer(backend) {
     {
       instructions:
         'Report tool of the company intranet. The user works for two companies: Wattstone GmbH, wattstone.de (solar fences, ' +
-        'wall and balcony PV) and Betonga, betonzaun.de (concrete and wood-concrete fences). Tasks are projects with an ' +
+        'wall and balcony PV) and Betonga GmbH, betonzaun.de (concrete and wood-concrete fences). Tasks are projects with an ' +
         'ordered list of steps; the progress bar is the share of steps done. When the user starts something ' +
         'new, create it with create_task and ALWAYS break it into the steps needed to reach the goal. ' +
         'While they work, tick steps off with update_subtask (status done, short note) and add comments. ' +
-        'Also file reports, e.g. the weekly ads performance, so they appear in the weekly e-mail to the boss. ' +
+        'Also file reports, e.g. the weekly ads performance, so they appear in the weekly e-mail. Each company ' +
+        'has its own weekly report and recipients (Wattstone GmbH → bm@wattstone.de, Betonga GmbH → bm@betonga.de), ' +
+        'so figures, costs and updates always name the company; ask if it is unclear. ' +
         'Look up ids with list_tasks / get_task; never guess them. Dates are YYYY-MM-DD, money in EUR. ' +
         'Write titles, steps and notes in German.',
     },
@@ -68,7 +72,7 @@ export function createMcpServer(backend) {
       Object.values(TEMPLATES).map((t) => `- ${t.label}: ${t.steps.join(' → ')}`).join('\n'),
     inputSchema: {
       title: z.string().min(1),
-      company: COMPANY.describe('wattstone, betonzaun or beide'),
+      company: COMPANY.describe('wattstone (Wattstone GmbH), betonga (Betonga GmbH, betonzaun.de) or beide'),
       topic: TOPIC,
       description: z.string().optional().describe('Goal and scope in 1–3 sentences'),
       subtasks: z.array(z.object({
@@ -129,6 +133,7 @@ export function createMcpServer(backend) {
       'The spend counts towards "Ausgaben" in the weekly report for that channel unless the channel is ' +
       'connected live by API. Posting again for the same channel and week replaces the earlier figures.',
     inputSchema: {
+      company: REPORT_COMPANY,
       channel: z.string().describe('google_ads, meta_ads, microsoft_ads or another channel name'),
       period_start: DATE.describe('First day of the period (Monday of the week)'),
       period_end: DATE.optional(),
@@ -142,8 +147,8 @@ export function createMcpServer(backend) {
       metrics: z.record(z.string(), z.union([z.number(), z.string()])).optional()
         .describe('Further figures for the report, e.g. {"CTR": "4,1 %", "CPC": 1.23}'),
     },
-  }, wrap(({ channel, period_start, period_end, summary, metrics, ...figures }) => backend.addUpdate({
-    kind: 'ads_performance', channel, period_start, period_end,
+  }, wrap(({ company, channel, period_start, period_end, summary, metrics, ...figures }) => backend.addUpdate({
+    company, kind: 'ads_performance', channel, period_start, period_end,
     title: `Ads-Performance ${channelLabel(channel)}`, body: summary ?? '',
     data: { ...figures, ...(metrics ? { metrics } : {}) },
   }, 'claude')))
@@ -154,6 +159,7 @@ export function createMcpServer(backend) {
       'kind "sales" with data {revenue, orders} is used as shop sales when Shopify is not connected. ' +
       'data.metrics {"Name": value} adds rows to "Weitere Kennzahlen".',
     inputSchema: {
+      company: REPORT_COMPANY,
       title: z.string().min(1), body: z.string().optional(),
       kind: z.string().optional().describe('note (default), sales, leads, seo, …'),
       period_start: DATE.optional().describe('Week it belongs to; default: today'),
@@ -165,23 +171,24 @@ export function createMcpServer(backend) {
   server.registerTool('add_cost', {
     title: 'Kosten erfassen',
     description: 'Record a spend that no connected channel covers (agency, other ad network, tools, print …).',
-    inputSchema: { date: DATE, category: z.string().min(1), amount: z.number(), note: z.string().optional() },
+    inputSchema: { company: REPORT_COMPANY, date: DATE, category: z.string().min(1), amount: z.number(), note: z.string().optional() },
   }, wrap((args) => backend.addCost(args, 'claude')))
 
   server.registerTool('get_weekly_report', {
     title: 'Wochenbericht abrufen',
-    description: 'The weekly report as data: sales, spend per channel, ROAS, tasks, updates. ' +
+    description: 'One company\'s weekly report as data: sales, spend per channel, ROAS, tasks, updates. ' +
       'week = any date in the week; default: last complete week.',
-    inputSchema: { week: DATE.optional() },
+    inputSchema: { company: REPORT_COMPANY, week: DATE.optional() },
     annotations: { readOnlyHint: true },
-  }, wrap(({ week }) => backend.buildReport(week)))
+  }, wrap(({ company, week }) => backend.buildReport(week, company)))
 
   server.registerTool('send_weekly_report', {
     title: 'Wochenbericht senden',
-    description: 'E-mail the weekly report now. Only when the user asks for it. Without "to" it goes to the configured recipients (the boss).',
-    inputSchema: { week: DATE.optional(), to: z.array(z.string().email()).optional() },
+    description: 'E-mail one company\'s weekly report now. Only when the user asks for it. Without "to" it goes to that ' +
+      'company\'s configured recipients (Wattstone GmbH: bm@wattstone.de, Betonga GmbH: bm@betonga.de by default).',
+    inputSchema: { company: REPORT_COMPANY, week: DATE.optional(), to: z.array(z.string().email()).optional() },
     annotations: { destructiveHint: false, openWorldHint: true },
-  }, wrap(({ week, to }) => backend.sendReport({ week, to })))
+  }, wrap(({ company, week, to }) => backend.sendReport({ company, week, to })))
 
   return server
 }

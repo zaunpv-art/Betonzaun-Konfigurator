@@ -27,7 +27,7 @@ query Orders($q: String!, $after: String) {
   }
 }`
 
-export function shopifyConfigured(c = config.shopify) {
+export function shopifyConfigured(c) {
   return Boolean(c.domain && c.token)
 }
 
@@ -44,7 +44,7 @@ async function gql(query, variables, c) {
 }
 
 /** Sales of the 7 days from start (inclusive) */
-export async function fetchShopifySales(start, { days = 7, c = config.shopify } = {}) {
+export async function fetchShopifySales(start, { days = 7, c } = {}) {
   const from = localMidnightISO(start)
   const to = localMidnightISO(addDays(start, days))
   const q = `created_at:>='${from}' AND created_at:<'${to}'`

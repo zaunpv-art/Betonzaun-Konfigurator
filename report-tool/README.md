@@ -2,16 +2,20 @@
 
 Small, self-contained service for the company intranet:
 
-- **Weekly e-mail to the boss** (default Monday 08:00): shop sales, ad spend per
-  channel, other costs, ROAS, cost per order, week-over-week change, further
-  figures, task status and notes.
-- **Projects** for both companies (Wattstone GmbH – wattstone.de, Betonga – betonzaun.de), each on its own tab in its website's colours, plus an "Alle" tab in neutral colours, grouped by topic.
+- **Weekly e-mail per company** (default Monday 08:00): Wattstone GmbH's report
+  goes to `bm@wattstone.de` in the wattstone.de look, Betonga GmbH's to
+  `bm@betonga.de` in the betonzaun.de look. Each has its own shop sales, ad
+  spend per channel, other costs, ROAS, cost per order, week-over-week change,
+  further figures, notes, and the company's projects (plus those for both).
+- **Projects** for both companies (Wattstone GmbH – wattstone.de, Betonga GmbH – betonzaun.de), each on its own tab in its website's colours, plus an "Alle" tab in neutral colours, grouped by topic.
   Every project is split into ordered steps; the progress bar is the share of
   steps done. Steps can be ticked off, reordered, noted and commented on. The
   project status follows the steps (first step done → "In Arbeit", all done →
   "Erledigt"; "Blockiert" is set by hand with a reason).
-- **Dashboard** for the intranet with two tabs: "Projekte" and "Wochenbericht"
-  (numbers for any week, forms to add costs/notes, e-mail preview, "send now").
+- **Dashboard** for the intranet: tabs "Alle" (neutral), "Wattstone GmbH" and
+  "Betonga GmbH" (each in its website's colours). A company tab has "Projekte"
+  and "Wochenbericht" (numbers for any week, forms to add costs/notes, e-mail
+  preview, "send now").
 - **Claude connector (MCP)**: Claude creates projects and breaks them into
   steps, ticks steps off and comments while you work, files the ads performance
   report and other figures, reads the report and (when asked) sends it.
@@ -22,18 +26,22 @@ build step.
 ```bash
 cd report-tool
 npm install
-cp .env.example .env   # fill in at least REPORT_API_KEY, DASHBOARD_PASSWORD, SMTP_*, REPORT_RECIPIENTS
+cp .env.example .env   # fill in at least REPORT_API_KEY, DASHBOARD_PASSWORD, SMTP_*
 npm start              # http://localhost:8787
 npm test
 ```
 
 ## Look
 
-Styled after wattstone.de: near-black `#1b1b1b`, signal yellow `#ffe24d`, warm
-off-white `#f4f4f1`, Inter, rounded corners. Logo: `src/web/logo.png` (light
-backgrounds) and `src/web/logo-light.png` (dark backgrounds, used in the e-mail,
-where it is embedded so it shows without loading anything). Replace those two
-files to change the logo; `COMPANY_NAME` sets the name.
+- **Wattstone GmbH** (dashboard tab and e-mail) after wattstone.de: near-black
+  `#1b1b1b`, signal yellow `#ffe24d`, warm off-white `#f4f4f1`, Inter. Logos
+  `src/web/logo.png` / `logo-light.png` (for dark backgrounds).
+- **Betonga GmbH** after betonzaun.de: navy `#0d1f3c`, magenta call to action
+  `#e91e8c`, blue highlight `#1e88e5`, cyan `#45d9fd` on navy, Ubuntu headings
+  and DM Sans text. Logos `src/web/logo-betonga.svg` / `logo-betonga-light.png`.
+- **Alle** in neutral greys.
+
+The e-mail logo is embedded, so it shows without loading anything.
 
 **Colour coding:** each topic has its own colour (`src/catalog.js`), used for the
 topic marker, the card's left edge, the progress bar and the topic legend, which
@@ -94,8 +102,8 @@ service and is plugged in one of these ways (pick what fits the intranet):
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/report?week=YYYY-MM-DD` | whole report for the week containing that date (default: last week) |
-| POST | `/api/report/send` | `{ "week"?, "to"?: [..] }` send now |
+| GET | `/api/report?company=wattstone\|betonga&week=YYYY-MM-DD` | one company's report for the week containing that date (default: last week) |
+| POST | `/api/report/send` | `{ "company", "week"?, "to"?: [..] }` send now (without `to`: the company's recipients) |
 | GET | `/api/reports` | e-mails already sent |
 | GET/POST | `/api/tasks` | list (`?company=&topic=&status=&owner=&comments=true`) / create `{title, company, topic, description, owner, due_date, subtasks: [...]}` |
 | GET/PATCH/DELETE | `/api/tasks/:id` | `PATCH {status?, note?, …}` – each change is logged with its source |
@@ -104,10 +112,10 @@ service and is plugged in one of these ways (pick what fits the intranet):
 | POST | `/api/tasks/:id/comments` | `{body, author?, subtask_id?}`; `DELETE /api/comments/:id` |
 | GET | `/api/catalog` | companies, topics, step templates |
 | POST | `/api/breakdown` | `{title, description?, company?}` → steps proposed by Claude |
-| GET/POST | `/api/updates` | notes/reports `{kind, channel, title, body, data, period_start}` |
-| GET/POST | `/api/costs` | `{date, category, amount, note}` |
+| GET/POST | `/api/updates` | notes/reports `{company, kind, channel, title, body, data, period_start}` (`?company=&week=`) |
+| GET/POST | `/api/costs` | `{company, date, category, amount, note}` (`?company=&week=`) |
 | DELETE | `/api/updates/:id`, `/api/costs/:id` | |
-| GET | `/preview?week=` | the e-mail as HTML |
+| GET | `/preview?company=&week=` | the e-mail as HTML |
 
 If the intranet already has its own task list, the task part can instead read
 from it – tell me what it uses and I'll wire it in.
@@ -160,13 +168,28 @@ the task history.
 
 ## Weekly e-mail
 
-The server sends last week's report once the configured weekday/hour has passed
-and records it, so restarts never send twice; if the server was down at 08:00 it
+There is one report per company. Recipients (comma-separated, defaults shown):
+
+```
+WATTSTONE_REPORT_RECIPIENTS=bm@wattstone.de
+BETONGA_REPORT_RECIPIENTS=bm@betonga.de
+```
+
+Each company also has its own data sources: `WATTSTONE_SHOPIFY_STORE_DOMAIN`,
+`WATTSTONE_SHOPIFY_ADMIN_TOKEN`, `WATTSTONE_GOOGLE_ADS_CUSTOMER_ID`,
+`WATTSTONE_META_AD_ACCOUNT_ID` and the same with `BETONGA_`. Google Ads developer
+token / OAuth and the Meta token are shared (unprefixed) unless set per company.
+Figures that Claude or people post always name the company.
+
+The server sends last week's reports once the configured weekday/hour has passed
+and records each, so restarts never send twice (if one company's e-mail fails,
+the other still goes out and the failed one is retried); if the server was down at 08:00 it
 catches up when it starts (a fresh install also sends last week's report right
 away once SMTP and recipients are set). Alternative: `SCHEDULE_ENABLED=false`
 and a system cron `0 8 * * 1 cd /app && npm run send-weekly`.
 
-`npm run preview -- 2026-11-30` writes the e-mail to `data/preview.html`.
+`npm run send-weekly -- betonga` sends one company only; `npm run preview --
+2026-11-30` writes both e-mails to `data/preview-<company>.html`.
 
 ## Getting the credentials
 

@@ -5,10 +5,10 @@
  * subtasks     the ordered steps of a task; their progress is the task's progress
  * comments     comments on a task or one of its steps
  * task_events  every status change / note on a task (who, when, what)
- * updates      reports and notes pushed by Claude or people, e.g. the weekly
+ * updates      (per company) reports and notes pushed by Claude or people, e.g. the weekly
  *              Google Ads performance; `data` holds the figures as JSON
- * costs        manual spend entries (other ad channels, agencies, tools …)
- * reports      every weekly e-mail that went out, so none is sent twice
+ * costs        (per company) manual spend entries (other ad channels, agencies, tools …)
+ * reports      every weekly e-mail that went out (per company), so none is sent twice
  */
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
@@ -107,12 +107,23 @@ export function getDb() {
     CREATE INDEX IF NOT EXISTS idx_comments_task    ON comments(task_id);
     CREATE INDEX IF NOT EXISTS idx_updates_period   ON updates(period_start);
     CREATE INDEX IF NOT EXISTS idx_costs_date       ON costs(date);
-    CREATE INDEX IF NOT EXISTS idx_reports_week     ON reports(week_start, kind);
   `)
   // Columns added after the first release: add them to existing databases
   const cols = db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)
   if (!cols.includes('company')) db.exec("ALTER TABLE tasks ADD COLUMN company TEXT NOT NULL DEFAULT ''")
   if (!cols.includes('topic')) db.exec("ALTER TABLE tasks ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
+  // Weekly figures and sent reports belong to one company (each has its own report)
+  for (const table of ['updates', 'costs', 'reports']) {
+    const have = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+    if (!have.includes('company')) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN company TEXT NOT NULL DEFAULT ''`)
+      // Before the split there was one report, for Wattstone
+      db.exec(`UPDATE ${table} SET company = 'wattstone' WHERE company = ''`)
+    }
+  }
+  // Betonzaun.de's company is Betonga GmbH
+  db.exec("UPDATE tasks SET company = 'betonga' WHERE company = 'betonzaun'")
+  db.exec('CREATE INDEX IF NOT EXISTS idx_reports_week_co ON reports(week_start, kind, company)')
   return db
 }
 

@@ -20,25 +20,48 @@ const pct = (n) => (n == null ? '' : `${n >= 0 ? '+' : ''}${num(n * 100, 0)} %`)
 const SOURCE_LABEL = { api: 'live', claude: 'von Claude', manual: 'manuell', shopify: 'live' }
 const STATUS_LABEL = { done: 'Erledigt', in_progress: 'In Arbeit', blocked: 'Blockiert', open: 'Offen' }
 
-// Wattstone look: near-black, signal yellow, warm off-white, Inter, rounded corners
-const C = { ink: '#1b1b1b', yellow: '#ffe24d', bg: '#f4f4f1', line: '#ebebe8', muted: '#62625e', good: '#279a4b', bad: '#d64242' }
-const FONT = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+/**
+ * Each company's e-mail looks like its website:
+ * wattstone – wattstone.de: near-black, signal yellow, warm off-white, Inter
+ * betonga   – betonzaun.de: navy, magenta button, cyan on navy, DM Sans / Ubuntu
+ * ink = dark surfaces and text, accent = colour on dark surfaces,
+ * button/onButton = call to action. Topic colours are the same in both.
+ */
+const THEMES = {
+  wattstone: {
+    ink: '#1b1b1b', text: '#1b1b1b', accent: '#ffe24d', button: '#ffe24d', onButton: '#1b1b1b', badge: '#ffe24d', onBadge: '#1b1b1b',
+    bg: '#f4f4f1', line: '#ebebe8', muted: '#62625e', dim: '#bdbdb8', radius: 10,
+    font: "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif", head: "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+    logo: 'logo-light.png', logoHeight: 28,
+  },
+  betonga: {
+    ink: '#0d1f3c', text: '#0d1f3c', accent: '#45d9fd', button: '#e91e8c', onButton: '#ffffff', badge: '#e91e8c', onBadge: '#ffffff',
+    bg: '#f5f7fb', line: '#e2e7ef', muted: '#5a6880', dim: '#aab6c8', radius: 999,
+    font: "'DM Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif", head: "Ubuntu,'DM Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+    logo: 'logo-betonga-light.png', logoHeight: 26,
+  },
+}
+export const emailLogo = (company) => (THEMES[company] ?? THEMES.wattstone).logo
+const STATUS_COLORS = { good: '#279a4b', bad: '#d64242' }
+// Set per render (rendering is synchronous)
+let C = { ...THEMES.wattstone, ...STATUS_COLORS }
+let FONT = C.font
 
 function changeCell(n, invert = false, dark = false) {
   if (n == null) return ''
   const good = invert ? n < 0 : n > 0
-  const color = n === 0 ? (dark ? '#bdbdb8' : C.muted) : good ? (dark ? C.yellow : C.good) : (dark ? '#ff8a80' : C.bad)
-  return `<div style="font-size:12px;color:${color};margin-top:4px;font-weight:600">${esc(pct(n))} <span style="font-weight:400;color:${dark ? '#bdbdb8' : C.muted}">ggü. Vorwoche</span></div>`
+  const color = n === 0 ? (dark ? C.dim : C.muted) : good ? (dark ? C.accent : C.good) : (dark ? '#ff8a80' : C.bad)
+  return `<div style="font-size:12px;color:${color};margin-top:4px;font-weight:600">${esc(pct(n))} <span style="font-weight:400;color:${dark ? C.dim : C.muted}">ggü. Vorwoche</span></div>`
 }
 
 function kpi(label, value, sub = '', dark = false) {
   const bg = dark ? C.ink : '#ffffff'
   return `<td style="padding:4px;width:25%;vertical-align:top"><div style="background:${bg};border:1px solid ${dark ? C.ink : C.line};border-radius:12px;padding:14px">
-    <div style="font-size:11px;color:${dark ? '#bdbdb8' : C.muted};text-transform:uppercase;letter-spacing:.06em;font-weight:600">${esc(label)}</div>
-    <div style="font-size:21px;font-weight:800;color:${dark ? C.yellow : C.ink};margin-top:4px;letter-spacing:-.01em">${esc(value)}</div>${sub}</div></td>`
+    <div style="font-size:11px;color:${dark ? C.dim : C.muted};text-transform:uppercase;letter-spacing:.06em;font-weight:600">${esc(label)}</div>
+    <div style="font-size:21px;font-weight:800;color:${dark ? C.accent : C.ink};margin-top:4px;letter-spacing:-.01em">${esc(value)}</div>${sub}</div></td>`
 }
 
-const h2 = (t) => `<h2 style="font-size:17px;font-weight:800;color:${C.ink};margin:30px 0 10px;letter-spacing:-.01em">
+const h2 = (t) => `<h2 style="font-family:${C.head};font-size:17px;font-weight:800;color:${C.ink};margin:30px 0 10px;letter-spacing:-.01em">
   <span style="border-bottom:3px solid ${C.ink};padding:0 1px 2px">${esc(t)}</span></h2>`
 const th = (t, right) => `<th style="text-align:${right ? 'right' : 'left'};font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:${C.muted};padding:6px 8px;border-bottom:1px solid ${C.line}">${esc(t)}</th>`
 const td = (t, right) => `<td style="text-align:${right ? 'right' : 'left'};font-size:14px;padding:7px 8px;border-bottom:1px solid ${C.line}">${t}</td>`
@@ -46,7 +69,10 @@ const pill = (t) => `<span style="display:inline-block;background:${C.ink};color
 const small = (t) => `<span style="color:${C.muted};font-size:12px">${t}</span>`
 
 /** logoSrc: 'cid:…' when sent (embedded), a URL for the browser preview */
-export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` } = {}) {
+export function renderHtml(r, { logoSrc } = {}) {
+  C = { ...(THEMES[r.company] ?? THEMES.wattstone), ...STATUS_COLORS }
+  FONT = C.font
+  logoSrc ??= `${config.publicUrl}/${C.logo}`
   const c = r.currency
   const s = r.sales
   const parts = []
@@ -81,7 +107,7 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
     parts.push(`<table width="100%" cellspacing="0" cellpadding="0">
       <tr>${th('Posten')}${th('Klicks', 1)}${th('Conv.', 1)}${th('Kosten', 1)}</tr>${rows.join('')}
       <tr><td colspan="3" style="font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:#fff;border-radius:10px 0 0 10px">Summe</td>
-          <td style="text-align:right;font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:${C.yellow};border-radius:0 10px 10px 0">${money(r.spend.total, c)}</td></tr>
+          <td style="text-align:right;font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:${C.accent};border-radius:0 10px 10px 0">${money(r.spend.total, c)}</td></tr>
     </table>`)
     const top = r.spend.channels.flatMap((ch) => (ch.topCampaigns ?? []).map((k) => ({ ...k, ch: ch.name })))
     if (top.length) {
@@ -109,7 +135,7 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
     </tr></table>`
   }
   const companyPill = (t) => t.company_label
-    ? `<span style="display:inline-block;background:${t.company === 'wattstone' ? C.ink : t.company === 'beide' ? '#fff' : '#0d1f3c'};color:${t.company === 'wattstone' ? C.yellow : t.company === 'beide' ? C.ink : '#fff'};${t.company === 'beide' ? `border:1.5px solid ${C.ink};` : ''}font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
+    ? `<span style="display:inline-block;background:${t.company === 'wattstone' ? '#1b1b1b' : t.company === 'beide' ? '#fff' : '#0d1f3c'};color:${t.company === 'wattstone' ? '#ffe24d' : t.company === 'beide' ? C.ink : '#fff'};${t.company === 'beide' ? `border:1.5px solid ${C.ink};` : ''}font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
   const card = (t) => {
     const p = t.progress
     const doneNow = t.steps_done_this_week ?? []
@@ -146,26 +172,26 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
     parts.push(`<p style="font-size:12px;color:${C.bad};margin-top:24px">Hinweis: ${r.errors.map(esc).join(' · ')}</p>`)
   }
 
-  const link = `${config.publicUrl}/?week=${r.week.start}`
+  const link = `${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(subject(r))}</title></head>
-<body style="margin:0;background:${C.bg};font-family:${FONT};color:${C.ink}">
+<body style="margin:0;background:${C.bg};font-family:${FONT};color:${C.text}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;background:#fff;border-radius:14px;overflow:hidden">
 <tr><td style="background:${C.ink};padding:22px 28px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
-    <td><img src="${esc(logoSrc)}" alt="${esc(r.company)}" height="28" style="height:28px;display:block;border:0"></td>
-    <td align="right"><span style="display:inline-block;background:${C.yellow};color:${C.ink};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px">Wochenbericht</span></td>
+    <td><img src="${esc(logoSrc)}" alt="${esc(r.company_name)}" height="${C.logoHeight}" style="height:${C.logoHeight}px;display:block;border:0"></td>
+    <td align="right"><span style="display:inline-block;background:${C.badge};color:${C.onBadge};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px">Wochenbericht</span></td>
   </tr></table>
-  <h1 style="font-size:30px;font-weight:800;margin:20px 0 2px;color:#fff;letter-spacing:-.02em">${esc(r.week.label.split(' / ')[0])} <span style="color:${C.yellow}">/ ${esc(r.week.label.split(' / ')[1] ?? '')}</span></h1>
-  <div style="font-size:14px;color:#bdbdb8">${esc(r.week.range)}</div>
+  <h1 style="font-family:${C.head};font-size:30px;font-weight:800;margin:20px 0 2px;color:#fff;letter-spacing:-.02em">${esc(r.week.label.split(' / ')[0])} <span style="color:${C.accent}">/ ${esc(r.week.label.split(' / ')[1] ?? '')}</span></h1>
+  <div style="font-size:14px;color:${C.dim}">${esc(r.company_name)} · ${esc(r.week.range)}</div>
 </td></tr>
 <tr><td style="padding:22px 28px 8px">
   ${parts.join('\n')}
 </td></tr>
 <tr><td style="padding:16px 28px 28px">
-  <a href="${esc(link)}" style="display:inline-block;background:${C.yellow};color:${C.ink};font-weight:800;font-size:14px;text-decoration:none;border-radius:10px;padding:12px 18px">Live-Ansicht öffnen →</a>
+  <a href="${esc(link)}" style="display:inline-block;background:${C.button};color:${C.onButton};font-weight:800;font-size:14px;text-decoration:none;border-radius:${C.radius}px;padding:12px 20px">Live-Ansicht öffnen →</a>
 </td></tr>
-<tr><td style="background:${C.ink};color:#bdbdb8;font-size:11px;padding:12px 28px">${esc(r.company)} · automatisch erstellt am ${esc(new Date(r.generated_at).toLocaleDateString('de-DE'))}</td></tr>
+<tr><td style="background:${C.ink};color:${C.dim};font-size:11px;padding:12px 28px">${esc(r.company_name)}${r.site ? ' · ' + esc(r.site) : ''} · automatisch erstellt am ${esc(new Date(r.generated_at).toLocaleDateString('de-DE'))}</td></tr>
 </table></td></tr></table></body></html>`
 }
 
@@ -173,7 +199,7 @@ export function renderText(r) {
   const c = r.currency
   const s = r.sales
   const lines = [
-    `${r.company} – Wochenbericht ${r.week.label} (${r.week.range})`, '',
+    `${r.company_name} – Wochenbericht ${r.week.label} (${r.week.range})`, '',
     `Umsatz Shop:      ${s ? money(s.revenue, c) : 'keine Daten'} ${pct(r.change.revenue)}`,
     `Bestellungen:     ${s ? num(s.orders) : '–'} ${pct(r.change.orders)}`,
     s ? `  davon Konfigurator: ${num(s.configuratorOrders)} (${money(s.configuratorRevenue, c)})` : null,
@@ -194,11 +220,11 @@ export function renderText(r) {
     }
   }
   if (r.updates.length) lines.push('', 'Updates:', ...r.updates.map((u) => `  • ${u.title}${u.body ? '\n    ' + u.body.replace(/\n/g, '\n    ') : ''}`))
-  lines.push('', `Live-Ansicht: ${config.publicUrl}/?week=${r.week.start}`)
+  lines.push('', `Live-Ansicht: ${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`)
   return lines.filter((l) => l !== null).join('\n')
 }
 
-export const subject = (r) => `${r.company} Wochenbericht ${r.week.label}: ${r.sales ? money(r.sales.revenue, r.currency) + ' Umsatz, ' + r.sales.orders + ' Bestellungen' : 'Übersicht'}`
+export const subject = (r) => `${r.company_name} Wochenbericht ${r.week.label}: ${r.sales ? money(r.sales.revenue, r.currency) + ' Umsatz, ' + r.sales.orders + ' Bestellungen' : 'Übersicht'}`
 
 let transport
 function getTransport() {
@@ -216,20 +242,21 @@ function getTransport() {
  * Build and send the report for the week containing `week`.
  * kind 'scheduled' is recorded so the scheduler never sends a week twice.
  */
-export async function sendReport({ week, to, kind = 'manual' } = {}) {
-  const recipients = to?.length ? to : config.recipients
-  if (!recipients.length) throw new Error('No recipients: set REPORT_RECIPIENTS or pass "to"')
-  const report = await buildReport(week)
+export async function sendReport({ company, week, to, kind = 'manual' } = {}) {
+  const report = await buildReport(week, company) // checks company
+  const rc = config.reports[report.company]
+  const recipients = to?.length ? to : rc.recipients
+  if (!recipients.length) throw new Error(`No recipients for ${rc.name}: set ${report.company.toUpperCase()}_REPORT_RECIPIENTS or pass "to"`)
   const info = await getTransport().sendMail({
     from: config.smtp.from,
     to: recipients,
-    cc: to?.length ? undefined : config.cc,
+    cc: to?.length || !rc.cc.length ? undefined : rc.cc,
     subject: subject(report),
     text: renderText(report),
     html: renderHtml(report, { logoSrc: 'cid:logo@report' }),
-    attachments: [{ filename: 'logo.png', cid: 'logo@report', content: readFileSync(new URL('./web/logo-light.png', import.meta.url)) }],
+    attachments: [{ filename: 'logo.png', cid: 'logo@report', content: readFileSync(new URL(`./web/${emailLogo(report.company)}`, import.meta.url)) }],
   })
-  getDb().prepare('INSERT INTO reports (week_start, kind, recipients, data) VALUES (?, ?, ?, ?)')
-    .run(report.week.start, kind, recipients.join(', '), JSON.stringify(report))
-  return { week: report.week, recipients, messageId: info.messageId }
+  getDb().prepare('INSERT INTO reports (company, week_start, kind, recipients, data) VALUES (?, ?, ?, ?, ?)')
+    .run(report.company, report.week.start, kind, recipients.join(', '), JSON.stringify(report))
+  return { company: report.company, week: report.week, recipients, messageId: info.messageId }
 }

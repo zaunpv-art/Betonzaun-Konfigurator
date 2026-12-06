@@ -48,7 +48,7 @@
   body.embed .topbar, body.embed .nav { display: none; }
   main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
   header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; justify-content: space-between; margin-bottom: 20px; }
-  .brand { display: none; }
+  .brand { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 6px; }
   h1 { font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; margin: 0; }
   h1, h2, .proj h3 { font-family: var(--font-head); }
   h1 .hl { background: linear-gradient(transparent 60%, var(--hl-bg) 60%); color: var(--hl-color); padding: 0 4px; }
@@ -120,7 +120,13 @@
   @media (max-width: 600px) { h1 { font-size: 32px; } }
   /* Tabs */
   .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-  .tabs .sep { width: 1px; background: var(--line); margin: 4px 6px; }
+  .subnav { background: #fff; border-bottom: 1px solid var(--line); }
+  .subnav[hidden] { display: none; }
+  .subnav .in { max-width: 1180px; margin: 0 auto; padding: 0 16px; display: flex; gap: 22px; align-items: center; }
+  .subnav a { text-decoration: none; color: var(--muted); font-weight: 700; padding: 11px 0 9px; border-bottom: 3px solid transparent; }
+  .subnav a.active { color: var(--ink); border-color: var(--accent); }
+  .subnav #subInfo { margin-left: auto; font-size: 12px; }
+  body.embed .subnav { display: none; }
   .tabs a { text-decoration: none; color: var(--muted); font-weight: 700; padding: 6px 12px; border-radius: 999px; }
   .tabs a.active { background: var(--ink); color: var(--on-ink); }
   .view[hidden] { display: none; }
@@ -154,7 +160,7 @@
   .proj .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
   .co { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; background: var(--ink); color: var(--on-ink); }
   .co.wattstone { background: #1b1b1b; color: #ffe24d; }
-  .co.betonzaun { background: #0d1f3c; color: #fff; }
+  .co.betonga { background: #0d1f3c; color: #fff; }
   .co.beide { background: #fff; color: #24272b; box-shadow: inset 0 0 0 1.5px #24272b; }
   .st { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--bg); color: var(--muted); white-space: nowrap; }
   .st::before { margin-right: 4px; }
@@ -225,17 +231,20 @@
 <div class="topbar"><span class="badge">Intern</span><span id="topbarText"></span></div>
 <div class="nav"><div class="in">
   <div class="logos">
-    <span class="wordmark" id="wordmark">Alle Firmen<small>Wattstone GmbH · Betonga</small></span>
+    <span class="wordmark" id="wordmark">Alle Firmen<small>Wattstone GmbH · Betonga GmbH</small></span>
     <img src="logo.png" alt="Wattstone GmbH" id="logoWs" class="mini">
-    <img src="logo-betonga.svg" alt="Betonga – Betonzaun.de" id="logoBg" class="mini">
+    <img src="logo-betonga.svg" alt="Betonga GmbH – Betonzaun.de" id="logoBg" class="mini">
   </div>
   <nav class="tabs">
     <a href="#alle" data-tab="alle">Alle</a>
     <a href="#wattstone" data-tab="wattstone">Wattstone GmbH</a>
-    <a href="#betonga" data-tab="betonga">Betonga</a>
-    <span class="sep" aria-hidden="true"></span>
-    <a href="#bericht" data-tab="bericht">Wochenbericht</a>
+    <a href="#betonga" data-tab="betonga">Betonga GmbH</a>
   </nav>
+</div></div>
+<div class="subnav" id="subnav"><div class="in">
+  <a id="subProjekte">Projekte</a>
+  <a id="subBericht">Wochenbericht</a>
+  <span class="muted" id="subInfo"></span>
 </div></div>
 
 <main>
@@ -419,31 +428,42 @@ function author() {
 // Company tabs show that company's projects (plus those for both) in its website's colours;
 // "Alle" and the weekly report are neutral.
 const TABS = {
-  alle:      { theme: 'neutral',   company: '',          eyebrow: 'Alle Firmen · Wattstone GmbH & Betonga', top: 'Projekte beider Firmen' },
-  wattstone: { theme: 'wattstone', company: 'wattstone', eyebrow: 'Wattstone GmbH · wattstone.de',          top: 'Wattstone GmbH – Projekte &amp; Aufgaben' },
-  betonga:   { theme: 'betonga',   company: 'betonzaun', eyebrow: 'Betonga · betonzaun.de',                 top: 'Betonga · Betonzaun.de – Projekte &amp; Aufgaben' },
-  bericht:   { theme: 'neutral',   report: true,         top: 'Wochenbericht beider Firmen' },
+  alle:      { theme: 'neutral',   company: '',          name: 'Alle Firmen',    eyebrow: 'Alle Firmen · Wattstone GmbH & Betonga GmbH', top: 'Projekte beider Firmen' },
+  wattstone: { theme: 'wattstone', company: 'wattstone', name: 'Wattstone GmbH', eyebrow: 'Wattstone GmbH · wattstone.de', top: 'Wattstone GmbH · wattstone.de' },
+  betonga:   { theme: 'betonga',   company: 'betonga',   name: 'Betonga GmbH',   eyebrow: 'Betonga GmbH · betonzaun.de',   top: 'Betonga GmbH · Betonzaun.de' },
 }
+let reportCompany = 'wattstone'
+let status = null
 function showTab() {
-  let tab = location.hash.slice(1)
+  // #alle, #wattstone, #wattstone-bericht, #betonga, #betonga-bericht (old: #projekte, #bericht)
+  let [tab, sub] = location.hash.slice(1).split('-')
   if (tab === 'projekte') tab = 'alle'
+  if (tab === 'bericht') { tab = 'wattstone'; sub = 'bericht' }
+  if (tab === 'betonzaun') tab = 'betonga'
   if (!TABS[tab]) tab = localStorage.getItem('lastTab') || 'alle'
   if (!TABS[tab]) tab = 'alle'
-  if (!TABS[tab].report) localStorage.setItem('lastTab', tab)
+  localStorage.setItem('lastTab', tab)
   const cfg = TABS[tab]
+  const report = Boolean(cfg.company) && sub === 'bericht'
   document.body.dataset.theme = cfg.theme
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab))
-  $('topbarText').innerHTML = `${cfg.top} – Bericht an die Geschäftsführung <b>jeden Montag</b> per E-Mail`
+  $('subnav').hidden = !cfg.company
+  if (cfg.company) {
+    $('subProjekte').href = `#${tab}`; $('subBericht').href = `#${tab}-bericht`
+    $('subProjekte').classList.toggle('active', !report); $('subBericht').classList.toggle('active', report)
+    showRecipients()
+  }
+  $('topbarText').innerHTML = `${cfg.top} – Wochenbericht <b>jeden Montag</b> per E-Mail`
   // Logo: the brand's own on its tab, both small and grey on the neutral tabs
   const neutral = cfg.theme === 'neutral'
   $('wordmark').hidden = !neutral
   $('logoWs').hidden = !(neutral || tab === 'wattstone')
   $('logoBg').hidden = !(neutral || tab === 'betonga')
   for (const id of ['logoWs', 'logoBg']) $(id).classList.toggle('mini', neutral)
-  document.title = (cfg.report ? 'Wochenbericht' : 'Projekte') + (cfg.company ? ' · ' + ({ wattstone: 'Wattstone GmbH', betonzaun: 'Betonga' })[cfg.company] : '')
-  $('view-projekte').hidden = Boolean(cfg.report)
-  $('view-bericht').hidden = !cfg.report
-  if (cfg.report) return loadReport()
+  document.title = (report ? 'Wochenbericht' : 'Projekte') + ' · ' + cfg.name
+  $('view-projekte').hidden = report
+  $('view-bericht').hidden = !report
+  if (report) { reportCompany = cfg.company; return loadReport() }
   $('eyebrow').textContent = cfg.eyebrow
   filters.company = cfg.company
   filters.topic = ''
@@ -739,13 +759,18 @@ function go(w) {
 $('prev').onclick = () => go(shift(week, -7))
 $('next').onclick = () => go(shift(week, 7))
 $('weekPick').onchange = (e) => e.target.value && go(e.target.value)
-$('previewBtn').onclick = () => window.open(`${BASE}preview?week=${week}`, '_blank')
+$('previewBtn').onclick = () => window.open(`${BASE}preview?week=${week}&company=${reportCompany}`, '_blank')
+const recipientsOf = (co) => status?.reports?.[co]?.recipients ?? []
+function showRecipients() {
+  const co = TABS[location.hash.slice(1).split('-')[0]]?.company
+  const to = recipientsOf(co)
+  $('subInfo').innerHTML = co && to.length ? `Wochenbericht geht an <b>${esc(to.join(', '))}</b>` : ''
+}
 $('sendBtn').onclick = async () => {
-  const status = await api('GET', 'api/status').catch(() => null)
-  const to = status?.recipients?.join(', ') || 'die eingestellten Empfänger'
-  if (!confirm(`Bericht für ${$('title').textContent} jetzt an ${to} senden?`)) return
+  const to = recipientsOf(reportCompany).join(', ') || 'die eingestellten Empfänger'
+  if (!confirm(`${TABS[reportCompany].name}: Bericht ${$('title').textContent} jetzt an ${to} senden?`)) return
   $('sendBtn').disabled = true
-  try { const r = await api('POST', 'api/report/send', { week }); toast(`Gesendet an ${r.recipients.join(', ')}`) }
+  try { const r = await api('POST', 'api/report/send', { week, company: reportCompany }); toast(`Gesendet an ${r.recipients.join(', ')}`) }
   catch (e) { fail(e) }
   finally { $('sendBtn').disabled = false }
 }
@@ -756,12 +781,12 @@ function kpi(label, value, sub, hero) {
 
 function render(r) {
   currency = r.currency || 'EUR'
-  $('brand').textContent = `${r.company} · Wochenbericht`
+  $('brand').textContent = `${r.company_name} · Wochenbericht`
   const [kw, yr] = r.week.label.split(' / ')
   $('title').innerHTML = `<span class="hl">${esc(kw)}</span> / ${esc(yr ?? '')}`
   $('range').textContent = r.week.range
   $('weekPick').value = r.week.start
-  document.title = `${r.week.label} – Wochenbericht`
+  document.title = `${r.week.label} – Wochenbericht ${r.company_name}`
   $('costForm').date.value = r.week.start
 
   const err = $('errors')
@@ -828,12 +853,12 @@ function formHandler(id, path, transform) {
     catch (err) { fail(err) }
   })
 }
-formHandler('costForm', 'api/costs', (d) => ({ ...d, amount: Number(d.amount) }))
-formHandler('updateForm', 'api/updates', (d) => ({ ...d, period_start: week }))
+formHandler('costForm', 'api/costs', (d) => ({ ...d, company: reportCompany, amount: Number(d.amount) }))
+formHandler('updateForm', 'api/updates', (d) => ({ ...d, company: reportCompany, period_start: week }))
 
 async function loadReport() {
   document.body.classList.add('loading')
-  try { render(await api('GET', `api/report?week=${week}`)) }
+  try { render(await api('GET', `api/report?week=${week}&company=${reportCompany}`)) }
   catch (e) { $('errors').style.display = 'block'; $('errors').textContent = e.message }
   finally { document.body.classList.remove('loading') }
 }
@@ -841,6 +866,8 @@ async function loadReport() {
 // ─── Start ──────────────────────────────────────────────────────────────────
 Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s]) => {
   catalog = cat
+  status = s
+  showRecipients()
   $('fCompany').innerHTML = cat.companies.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')
   $('fTopic').innerHTML = '<option value="">– Thema wählen –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
   $('templatePick').innerHTML += cat.templates.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
@@ -848,8 +875,9 @@ Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s
   $('claudeBtn').disabled = !claudeReady
   $('claudeHint').textContent = claudeReady ? '' : 'Claude-Button: ANTHROPIC_API_KEY einrichten. Über den Claude-Connector teilt Claude Aufgaben auch so auf.'
   const days = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
-  $('statusLine').innerHTML = (s.smtp && s.recipients.length
-    ? `Automatischer Versand: jeden ${days[s.schedule.weekday]} um ${s.schedule.hour}:00 an ${esc(s.recipients.join(', '))}. `
+  const targets = Object.values(s.reports).filter((r) => r.recipients.length)
+  $('statusLine').innerHTML = (s.smtp && targets.length
+    ? `Automatischer Versand jeden ${days[s.schedule.weekday]} um ${s.schedule.hour}:00 – ${targets.map((r) => `${esc(r.name)} an ${esc(r.recipients.join(', '))}`).join(' · ')}. `
     : 'Automatischer Versand nicht eingerichtet (SMTP / Empfänger fehlen). ') +
     `Claude-Connector: <code>${esc(s.mcpUrl)}</code>`
   if (!$('view-projekte').hidden) renderProjects()

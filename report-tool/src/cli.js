@@ -1,7 +1,7 @@
 /**
- * npm run send-weekly            → e-mail last week's report now (e.g. from cron)
- * npm run send-weekly -- 2026-11-30 --to someone@example.de
- * npm run preview [-- 2026-11-30] → write the e-mail as HTML to data/preview.html
+ * npm run send-weekly                       → e-mail last week's reports of both companies now
+ * npm run send-weekly -- betonga 2026-11-30 --to someone@example.de
+ * npm run preview [-- wattstone|betonga] [-- 2026-11-30] → data/preview-<company>.html
  * npm run import-history        → past work from the invoices as finished projects
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -10,20 +10,27 @@ import { ROOT } from './config.js'
 import { readFileSync } from 'node:fs'
 import { buildReport, createTask, listTasks } from './service.js'
 import { renderHtml, sendReport } from './email.js'
+import { REPORT_COMPANIES, normalizeCompany } from './catalog.js'
 
 const [cmd, ...args] = process.argv.slice(2)
 const week = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a))
 const toIdx = args.indexOf('--to')
 const to = toIdx >= 0 ? args[toIdx + 1]?.split(',') : undefined
+const named = args.map(normalizeCompany).filter((a) => REPORT_COMPANIES.includes(a))
+const companies = named.length ? named : REPORT_COMPANIES
 
 if (cmd === 'send') {
-  const r = await sendReport({ week, to, kind: to ? 'manual' : 'scheduled' })
-  console.log(`Sent ${r.week.label} to ${r.recipients.join(', ')}`)
+  for (const company of companies) {
+    const r = await sendReport({ company, week, to, kind: to ? 'manual' : 'scheduled' })
+    console.log(`Sent ${company} ${r.week.label} to ${r.recipients.join(', ')}`)
+  }
 } else if (cmd === 'preview') {
-  const file = path.join(ROOT, 'data', 'preview.html')
-  mkdirSync(path.dirname(file), { recursive: true })
-  writeFileSync(file, renderHtml(await buildReport(week)))
-  console.log(`Preview written to ${file}`)
+  for (const company of companies) {
+    const file = path.join(ROOT, 'data', `preview-${company}.html`)
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(file, renderHtml(await buildReport(week, company)))
+    console.log(`Preview written to ${file}`)
+  }
 } else if (cmd === 'import-history') {
   // Past work from the invoices as finished projects (skips titles that already exist)
   const items = JSON.parse(readFileSync(new URL('./data/history.json', import.meta.url), 'utf8'))
@@ -41,6 +48,6 @@ if (cmd === 'send') {
   }
   console.log(`Imported ${n} finished projects (${items.length - n} already there)`)
 } else {
-  console.error('Usage: node src/cli.js send|preview|import-history [YYYY-MM-DD] [--to a@b.de,c@d.de]')
+  console.error('Usage: node src/cli.js send|preview|import-history [wattstone|betonga] [YYYY-MM-DD] [--to a@b.de,c@d.de]')
   process.exit(1)
 }

@@ -9,7 +9,7 @@ import { shopifyConfigured, fetchShopifySales } from './sources/shopify.js'
 import { googleAdsConfigured, fetchGoogleAds } from './sources/googleAds.js'
 import { metaConfigured, fetchMetaAds } from './sources/meta.js'
 import { channelLabel } from './channels.js'
-import { COMPANIES, TOPICS, TEMPLATES, companyLabel, topicLabel, topicColor } from './catalog.js'
+import { COMPANIES, REPORT_COMPANIES, TOPICS, TEMPLATES, companyLabel, normalizeCompany, topicLabel, topicColor } from './catalog.js'
 
 export { CHANNELS } from './channels.js'
 
@@ -59,7 +59,7 @@ export function listTasks({ status, owner, company, topic, includeDone = true, w
   const args = []
   if (status) { statusOk(status); where.push('status = ?'); args.push(status) }
   if (owner) { where.push('owner = ?'); args.push(owner) }
-  if (company) { where.push('(company = ? OR company = ?)'); args.push(company, 'beide') }
+  if (company) { where.push('(company = ? OR company = ?)'); args.push(normalizeCompany(company), 'beide') }
   if (topic) { where.push('topic = ?'); args.push(topic) }
   if (!includeDone && !status) where.push("status != 'done'")
   const sql = `SELECT * FROM tasks ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
@@ -134,6 +134,7 @@ function syncStatus(taskId, source) {
 }
 
 function checkCompanyTopic(input) {
+  if (input.company) input.company = normalizeCompany(input.company)
   if (input.company) need(COMPANIES[input.company], `company must be one of ${Object.keys(COMPANIES).join(', ')}`)
   if (input.topic) need(str(input.topic, 50), 'topic must not be empty')
 }
@@ -144,6 +145,7 @@ export function createTask(input, source = 'web') {
   const status = input.status || 'open'
   statusOk(status)
   if (input.due_date) need(isDateStr(input.due_date), 'due_date must be YYYY-MM-DD')
+  input = { ...input }
   checkCompanyTopic(input)
   const db = getDb()
   const { lastInsertRowid: id } = db.prepare(
@@ -165,7 +167,7 @@ export function updateTask(id, input, source = 'web') {
   if (input.title !== undefined) { fields.title = str(input.title, 300); need(fields.title, 'title must not be empty') }
   if (input.description !== undefined) fields.description = str(input.description)
   if (input.owner !== undefined) fields.owner = str(input.owner, 100)
-  if (input.company !== undefined) { checkCompanyTopic({ company: input.company }); fields.company = input.company || '' }
+  if (input.company !== undefined) { const c = { company: input.company }; checkCompanyTopic(c); fields.company = c.company || '' }
   if (input.topic !== undefined) fields.topic = str(input.topic, 50)
   if (input.due_date !== undefined) {
     need(input.due_date === null || input.due_date === '' || isDateStr(input.due_date), 'due_date must be YYYY-MM-DD')
@@ -286,7 +288,16 @@ export function catalog() {
 
 const parseUpdate = (u) => u && { ...u, data: JSON.parse(u.data || '{}') }
 
+/** Weekly figures belong to one company: wattstone or betonga */
+function reportCompany(company, required = true) {
+  const c = normalizeCompany(company)
+  if (!c && !required) return ''
+  need(REPORT_COMPANIES.includes(c), `company must be one of ${REPORT_COMPANIES.join(', ')}`)
+  return c
+}
+
 export function addUpdate(input, source = 'web') {
+  const company = reportCompany(input.company)
   const title = str(input.title, 300)
   need(title, 'title is required')
   const kind = str(input.kind, 50) || 'note'
@@ -299,22 +310,25 @@ export function addUpdate(input, source = 'web') {
     if (data[k] !== undefined) need(Number.isFinite(Number(data[k])), `data.${k} must be a number`)
   }
   const { lastInsertRowid } = getDb().prepare(
-    `INSERT INTO updates (kind, channel, title, body, data, period_start, period_end, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(kind, str(input.channel, 50), title, str(input.body, 20000), JSON.stringify(data),
+    `INSERT INTO updates (company, kind, channel, title, body, data, period_start, period_end, source)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(company, kind, str(input.channel, 50), title, str(input.body, 20000), JSON.stringify(data),
     input.period_start || null, input.period_end || null, source)
   return parseUpdate(getDb().prepare('SELECT * FROM updates WHERE id = ?').get(lastInsertRowid))
 }
 
 /** Updates that belong to the week: by period_start, else by the day they were posted */
-export function listUpdates({ week, limit = 100 } = {}) {
+export function listUpdates({ week, company, limit = 100 } = {}) {
+  const c = reportCompany(company, false)
+  const where = c ? 'WHERE company = ?' : ''
+  const args = c ? [c] : []
   if (!week) {
-    return getDb().prepare('SELECT * FROM updates ORDER BY id DESC LIMIT ?').all(limit).map(parseUpdate)
+    return getDb().prepare(`SELECT * FROM updates ${where} ORDER BY id DESC LIMIT ?`).all(...args, limit).map(parseUpdate)
   }
   need(isDateStr(week), 'week must be YYYY-MM-DD')
   const start = weekStart(week)
   const end = addDays(start, 6)
-  return getDb().prepare('SELECT * FROM updates ORDER BY id DESC LIMIT 2000').all()
+  return getDb().prepare(`SELECT * FROM updates ${where} ORDER BY id DESC LIMIT 2000`).all(...args)
     .map(parseUpdate)
     .filter((u) => {
       const day = u.period_start || localDate(new Date(u.created_at))
@@ -332,23 +346,27 @@ export function deleteUpdate(id) {
 // ─── Manual costs ────────────────────────────────────────────────────────
 
 export function addCost(input, source = 'web') {
+  const company = reportCompany(input.company)
   need(isDateStr(input.date), 'date must be YYYY-MM-DD')
   const category = str(input.category, 100)
   need(category, 'category is required')
   const amount = Number(input.amount)
   need(Number.isFinite(amount), 'amount must be a number')
   const { lastInsertRowid } = getDb().prepare(
-    'INSERT INTO costs (date, category, amount, note, source) VALUES (?, ?, ?, ?, ?)',
-  ).run(input.date, category, amount, str(input.note, 500), source)
+    'INSERT INTO costs (company, date, category, amount, note, source) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(company, input.date, category, amount, str(input.note, 500), source)
   return getDb().prepare('SELECT * FROM costs WHERE id = ?').get(lastInsertRowid)
 }
 
-export function listCosts({ week } = {}) {
-  if (!week) return getDb().prepare('SELECT * FROM costs ORDER BY date DESC, id DESC LIMIT 200').all()
+export function listCosts({ week, company } = {}) {
+  const c = reportCompany(company, false)
+  const and = c ? ' AND company = ?' : ''
+  const args = c ? [c] : []
+  if (!week) return getDb().prepare(`SELECT * FROM costs WHERE 1=1${and} ORDER BY date DESC, id DESC LIMIT 200`).all(...args)
   need(isDateStr(week), 'week must be YYYY-MM-DD')
   const start = weekStart(week)
-  return getDb().prepare('SELECT * FROM costs WHERE date BETWEEN ? AND ? ORDER BY date, id')
-    .all(start, addDays(start, 6))
+  return getDb().prepare(`SELECT * FROM costs WHERE date BETWEEN ? AND ?${and} ORDER BY date, id`)
+    .all(start, addDays(start, 6), ...args)
 }
 
 export function deleteCost(id) {
@@ -372,10 +390,10 @@ function latestPerChannel(updates, kind) {
   return byChannel
 }
 
-async function salesForWeek(start, updates, errors) {
-  if (shopifyConfigured()) {
+async function salesForWeek(start, updates, errors, rc) {
+  if (shopifyConfigured(rc.shopify)) {
     try {
-      return { ...(await fetchShopifySales(start)), source: 'shopify' }
+      return { ...(await fetchShopifySales(start, { c: rc.shopify })), source: 'shopify' }
     } catch (e) {
       errors.push(`Shopify: ${e.message}`)
     }
@@ -392,17 +410,17 @@ async function salesForWeek(start, updates, errors) {
   return null
 }
 
-async function channelsForWeek(start, updates, errors) {
+async function channelsForWeek(start, updates, errors, rc) {
   const posted = latestPerChannel(updates, 'ads_performance')
   const channels = []
   const live = [
-    ['google_ads', googleAdsConfigured, fetchGoogleAds],
-    ['meta_ads', metaConfigured, fetchMetaAds],
+    ['google_ads', googleAdsConfigured, fetchGoogleAds, rc.googleAds],
+    ['meta_ads', metaConfigured, fetchMetaAds, rc.meta],
   ]
-  for (const [id, configured, fetcher] of live) {
-    if (!configured()) continue
+  for (const [id, configured, fetcher, c] of live) {
+    if (!configured(c)) continue
     try {
-      channels.push({ id, name: channelLabel(id), source: 'api', ...(await fetcher(start)) })
+      channels.push({ id, name: channelLabel(id), source: 'api', ...(await fetcher(start, { c })) })
       posted.delete(id) // live numbers win; Claude's text still shows under "Updates"
     } catch (e) {
       errors.push(`${channelLabel(id)}: ${e.message}`)
@@ -420,9 +438,9 @@ async function channelsForWeek(start, updates, errors) {
   return channels
 }
 
-function tasksForWeek(start, end) {
+function tasksForWeek(start, end, company) {
   const inWeek = (iso) => Boolean(iso) && localDate(new Date(iso)) >= start && localDate(new Date(iso)) <= end
-  const all = listTasks().map((t) => ({
+  const all = listTasks({ company }).map((t) => ({
     ...t,
     steps_done_this_week: t.subtasks.filter((st) => st.status === 'done' && inWeek(st.done_at)).map((st) => st.title),
   }))
@@ -435,15 +453,16 @@ function tasksForWeek(start, end) {
   }
 }
 
-async function weekFigures(start) {
+async function weekFigures(start, company) {
+  const rc = config.reports[company]
   const end = addDays(start, 6)
   const errors = []
-  const updates = listUpdates({ week: start, limit: 1000 })
+  const updates = listUpdates({ week: start, company, limit: 1000 })
   const [sales, channels] = await Promise.all([
-    salesForWeek(start, updates, errors),
-    channelsForWeek(start, updates, errors),
+    salesForWeek(start, updates, errors, rc),
+    channelsForWeek(start, updates, errors, rc),
   ])
-  const costs = listCosts({ week: start })
+  const costs = listCosts({ week: start, company })
   const adSpend = channels.reduce((s, c) => s + c.spend, 0)
   const otherCosts = costs.reduce((s, c) => s + c.amount, 0)
 
@@ -454,11 +473,16 @@ async function weekFigures(start) {
   return { start, end, errors, updates, sales, channels, costs, adSpend, otherCosts, metrics }
 }
 
-/** The whole weekly report as plain data (start = any date inside the week) */
-export async function buildReport(week) {
+/**
+ * One company's weekly report as plain data (week = any date inside the week).
+ * Projects for "beide" show in both reports; figures only in their company's.
+ */
+export async function buildReport(week, company) {
+  company = reportCompany(company)
   need(!week || isDateStr(week), 'week must be YYYY-MM-DD')
+  const rc = config.reports[company]
   const start = weekStart(week || addDays(localDate(), -7))
-  const [cur, prev] = await Promise.all([weekFigures(start), weekFigures(addDays(start, -7))])
+  const [cur, prev] = await Promise.all([weekFigures(start, company), weekFigures(addDays(start, -7), company)])
 
   const totalSpend = cur.adSpend + cur.otherCosts
   const revenue = cur.sales?.revenue ?? 0
@@ -467,7 +491,10 @@ export async function buildReport(week) {
 
   return {
     generated_at: new Date().toISOString(),
-    company: config.company,
+    company,
+    company_name: rc.name,
+    site: COMPANIES[company].site,
+    recipients: rc.recipients,
     currency: cur.sales?.currency || config.currency,
     week: describeWeek(start),
     sales: cur.sales && {
@@ -501,18 +528,18 @@ export async function buildReport(week) {
       spend: delta(totalSpend, prevSpend),
     },
     metrics: cur.metrics,
-    tasks: tasksForWeek(cur.start, cur.end),
+    tasks: tasksForWeek(cur.start, cur.end, company),
     // Figures-only posts (ads, sales) already show in the tables above
     updates: cur.updates.filter((u) => u.body || !['ads_performance', 'sales'].includes(u.kind)),
     sources: {
-      shopify: shopifyConfigured() ? 'api' : (cur.sales?.source ?? 'nicht verbunden'),
-      google_ads: googleAdsConfigured() ? 'api' : (cur.channels.find((c) => c.id === 'google_ads')?.source ?? 'nicht verbunden'),
-      meta_ads: metaConfigured() ? 'api' : (cur.channels.find((c) => c.id === 'meta_ads')?.source ?? 'nicht verbunden'),
+      shopify: shopifyConfigured(rc.shopify) ? 'api' : (cur.sales?.source ?? 'nicht verbunden'),
+      google_ads: googleAdsConfigured(rc.googleAds) ? 'api' : (cur.channels.find((c) => c.id === 'google_ads')?.source ?? 'nicht verbunden'),
+      meta_ads: metaConfigured(rc.meta) ? 'api' : (cur.channels.find((c) => c.id === 'meta_ads')?.source ?? 'nicht verbunden'),
     },
     errors: cur.errors,
   }
 }
 
 export function sentReports(limit = 20) {
-  return getDb().prepare('SELECT id, week_start, kind, recipients, sent_at FROM reports ORDER BY id DESC LIMIT ?').all(limit)
+  return getDb().prepare('SELECT id, company, week_start, kind, recipients, sent_at FROM reports ORDER BY id DESC LIMIT ?').all(limit)
 }

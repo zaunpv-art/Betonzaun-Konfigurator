@@ -8,7 +8,7 @@
 import { config } from '../config.js'
 import { addDays } from '../dates.js'
 
-export function googleAdsConfigured(c = config.googleAds) {
+export function googleAdsConfigured(c) {
   return Boolean(c.developerToken && c.clientId && c.clientSecret && c.refreshToken && c.customerId)
 }
 
@@ -43,7 +43,7 @@ async function search(query, c, token) {
   return batches.flatMap((b) => b.results ?? [])
 }
 
-export async function fetchGoogleAds(start, { days = 7, c = config.googleAds } = {}) {
+export async function fetchGoogleAds(start, { days = 7, c } = {}) {
   const end = addDays(start, days - 1)
   const token = await accessToken(c)
   const where = `segments.date BETWEEN '${start}' AND '${end}'`

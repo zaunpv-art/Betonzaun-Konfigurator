@@ -38,7 +38,7 @@ const remote = {
   addComment: (id, input) => call('POST', `/api/tasks/${id}/comments`, input),
   addUpdate: (input) => call('POST', '/api/updates', input),
   addCost: (input) => call('POST', '/api/costs', input),
-  buildReport: (week) => call('GET', `/api/report${qs({ week })}`),
+  buildReport: (week, company) => call('GET', `/api/report${qs({ week, company })}`),
   sendReport: (input) => call('POST', '/api/report/send', input),
 }
 

@@ -9,8 +9,16 @@
 
 export const COMPANIES = {
   wattstone: { label: 'Wattstone GmbH', short: 'WS', site: 'wattstone.de' },
-  betonzaun: { label: 'Betonga', short: 'BG', site: 'betonzaun.de' },
+  betonga: { label: 'Betonga GmbH', short: 'BG', site: 'betonzaun.de' },
   beide: { label: 'Beide Firmen', short: 'WS+BG' },
+}
+/** Companies with their own weekly report (own shop, ad accounts, recipients and e-mail look) */
+export const REPORT_COMPANIES = ['wattstone', 'betonga']
+/** Old ids that still arrive (stored data, older Claude prompts) */
+const COMPANY_ALIASES = { betonzaun: 'betonga' }
+export const normalizeCompany = (id) => {
+  const v = String(id ?? '').trim().toLowerCase()
+  return COMPANY_ALIASES[v] ?? v
 }
 
 /**

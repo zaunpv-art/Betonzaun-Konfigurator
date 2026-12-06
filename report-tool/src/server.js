@@ -16,7 +16,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { config } from './config.js'
 import * as service from './service.js'
 import { InputError } from './service.js'
-import { renderHtml, sendReport } from './email.js'
+import { emailLogo, renderHtml, sendReport } from './email.js'
 import { startScheduler } from './scheduler.js'
 import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
@@ -123,20 +123,24 @@ async function route(req, res) {
   const m = req.method
 
   if (m === 'GET' && (p === '/' || p === '/embed')) return send(res, 200, DASHBOARD, 'text/html; charset=utf-8')
-  if (m === 'GET' && p === '/preview') return send(res, 200, renderHtml(await service.buildReport(q.week), { logoSrc: 'logo-light.png' }), 'text/html; charset=utf-8')
+  if (m === 'GET' && p === '/preview') {
+    const report = await service.buildReport(q.week, q.company || 'wattstone')
+    return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
+  }
 
-  if (m === 'GET' && p === '/api/report') return send(res, 200, await service.buildReport(q.week))
+  if (m === 'GET' && p === '/api/report') return send(res, 200, await service.buildReport(q.week, q.company))
   if (m === 'POST' && p === '/api/report/send') {
     const body = await readBody(req)
     if (body.to !== undefined && !(Array.isArray(body.to) && body.to.every((x) => typeof x === 'string' && x.includes('@')))) {
       throw new InputError('to must be a list of e-mail addresses')
     }
-    return send(res, 200, await sendReport({ week: body.week, to: body.to }))
+    return send(res, 200, await sendReport({ company: body.company, week: body.week, to: body.to }))
   }
   if (m === 'GET' && p === '/api/reports') return send(res, 200, service.sentReports())
   if (m === 'GET' && p === '/api/status') {
     return send(res, 200, {
-      recipients: config.recipients, schedule: config.schedule, timeZone: config.timeZone,
+      reports: Object.fromEntries(Object.entries(config.reports).map(([id, r]) => [id, { name: r.name, recipients: r.recipients, cc: r.cc }])),
+      schedule: config.schedule, timeZone: config.timeZone,
       smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`, breakdown: breakdownAvailable(),
     })
   }
@@ -154,9 +158,9 @@ async function route(req, res) {
     }))
   }
   if (m === 'POST' && p === '/api/tasks') return send(res, 201, service.createTask(await readBody(req), src))
-  if (m === 'GET' && p === '/api/updates') return send(res, 200, service.listUpdates({ week: q.week }))
+  if (m === 'GET' && p === '/api/updates') return send(res, 200, service.listUpdates({ week: q.week, company: q.company }))
   if (m === 'POST' && p === '/api/updates') return send(res, 201, service.addUpdate(await readBody(req), src))
-  if (m === 'GET' && p === '/api/costs') return send(res, 200, service.listCosts({ week: q.week }))
+  if (m === 'GET' && p === '/api/costs') return send(res, 200, service.listCosts({ week: q.week, company: q.company }))
   if (m === 'POST' && p === '/api/costs') return send(res, 201, service.addCost(await readBody(req), src))
 
   const sub = p.match(SUB)

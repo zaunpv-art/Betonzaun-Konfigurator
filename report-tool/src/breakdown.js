@@ -9,7 +9,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
 import { config } from './config.js'
-import { COMPANIES, TOPICS, TEMPLATES } from './catalog.js'
+import { COMPANIES, TOPICS, TEMPLATES, normalizeCompany } from './catalog.js'
 
 export const breakdownAvailable = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN)
 
@@ -24,7 +24,7 @@ const Plan = z.object({
 // Stable system prompt (no dates or per-request text) so it can be cached
 const SYSTEM = `Du planst Projekte für eine Marketing- und E-Commerce-Mitarbeiterin, die für zwei Firmen arbeitet:
 - Wattstone GmbH (wattstone.de): Photovoltaik als Zaun, Wand und Balkon – ZaunPV, WandPV, BalkonPV, Flachdach-Ballastsysteme. Shopify-Shop mit Konfigurator.
-- Betonga (betonzaun.de, Marke Betonzaun.de): Betonzäune und Holz-Beton-Zäune mit Montage. Shopify-Shop mit Zaun-Konfigurator.
+- Betonga GmbH (betonzaun.de, Marke Betonzaun.de): Betonzäune und Holz-Beton-Zäune mit Montage. Shopify-Shop mit Zaun-Konfigurator.
 Typische Arbeit: Konfigurator- und Shop-Entwicklung, Landingpages, Aktionen wie Black Week, Meta- und Google-Anzeigen, Renderings und technische Zeichnungen, Infografiken, SEO-Analysen und Texte, Klaviyo-Newsletter, Datenschutz/Recht.
 
 Zerlege die Aufgabe in die Schritte, die wirklich nötig sind, um das Ziel zu erreichen:
@@ -44,7 +44,7 @@ export const setClient = (c) => { client = c }
 export async function breakdownTask({ title, description = '', company = '' }) {
   if (!client && !breakdownAvailable()) throw new Error('Claude ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt)')
   client ??= new Anthropic()
-  const firm = COMPANIES[company]?.label ?? 'nicht angegeben'
+  const firm = COMPANIES[normalizeCompany(company)]?.label ?? 'nicht angegeben'
   const response = await client.beta.messages.parse({
     model: config.claudeModel,
     max_tokens: 16000,

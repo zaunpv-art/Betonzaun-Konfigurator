@@ -5,13 +5,13 @@
 import { config } from '../config.js'
 import { addDays } from '../dates.js'
 
-export function metaConfigured(c = config.meta) {
+export function metaConfigured(c) {
   return Boolean(c.accessToken && c.adAccountId)
 }
 
 const PURCHASE = ['purchase', 'offsite_conversion.fb_pixel_purchase', 'omni_purchase']
 
-export async function fetchMetaAds(start, { days = 7, c = config.meta } = {}) {
+export async function fetchMetaAds(start, { days = 7, c } = {}) {
   const params = new URLSearchParams({
     fields: 'spend,clicks,impressions,actions,action_values',
     level: 'account',
