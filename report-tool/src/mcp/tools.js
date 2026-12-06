@@ -29,8 +29,8 @@ export function createMcpServer(backend) {
     { name: 'betonzaun-report', version: '1.0.0' },
     {
       instructions:
-        'Report tool of the company intranet. The user works for two companies: Wattstone (solar fences, ' +
-        'wall and balcony PV) and Betonzaun (concrete and wood-concrete fences). Tasks are projects with an ' +
+        'Report tool of the company intranet. The user works for two companies: Wattstone GmbH, wattstone.de (solar fences, ' +
+        'wall and balcony PV) and Betonga, betonzaun.de (concrete and wood-concrete fences). Tasks are projects with an ' +
         'ordered list of steps; the progress bar is the share of steps done. When the user starts something ' +
         'new, create it with create_task and ALWAYS break it into the steps needed to reach the goal. ' +
         'While they work, tick steps off with update_subtask (status done, short note) and add comments. ' +

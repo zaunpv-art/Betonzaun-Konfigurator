@@ -5,7 +5,7 @@ Small, self-contained service for the company intranet:
 - **Weekly e-mail to the boss** (default Monday 08:00): shop sales, ad spend per
   channel, other costs, ROAS, cost per order, week-over-week change, further
   figures, task status and notes.
-- **Projects** for both companies (Wattstone, Betonzaun), grouped by topic.
+- **Projects** for both companies (Wattstone GmbH – wattstone.de, Betonga – betonzaun.de), each on its own tab in its website's colours, plus an "Alle" tab in neutral colours, grouped by topic.
   Every project is split into ordered steps; the progress bar is the share of
   steps done. Steps can be ticked off, reordered, noted and commented on. The
   project status follows the steps (first step done → "In Arbeit", all done →

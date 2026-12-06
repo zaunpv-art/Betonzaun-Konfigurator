@@ -23,8 +23,8 @@ const Plan = z.object({
 
 // Stable system prompt (no dates or per-request text) so it can be cached
 const SYSTEM = `Du planst Projekte für eine Marketing- und E-Commerce-Mitarbeiterin, die für zwei Firmen arbeitet:
-- Wattstone (wattstone.de): Photovoltaik als Zaun, Wand und Balkon – ZaunPV, WandPV, BalkonPV, Flachdach-Ballastsysteme. Shopify-Shop mit Konfigurator.
-- Betonzaun (betonzaun.de): Betonzäune und Holz-Beton-Zäune mit Montage. Shopify-Shop mit Zaun-Konfigurator.
+- Wattstone GmbH (wattstone.de): Photovoltaik als Zaun, Wand und Balkon – ZaunPV, WandPV, BalkonPV, Flachdach-Ballastsysteme. Shopify-Shop mit Konfigurator.
+- Betonga (betonzaun.de, Marke Betonzaun.de): Betonzäune und Holz-Beton-Zäune mit Montage. Shopify-Shop mit Zaun-Konfigurator.
 Typische Arbeit: Konfigurator- und Shop-Entwicklung, Landingpages, Aktionen wie Black Week, Meta- und Google-Anzeigen, Renderings und technische Zeichnungen, Infografiken, SEO-Analysen und Texte, Klaviyo-Newsletter, Datenschutz/Recht.
 
 Zerlege die Aufgabe in die Schritte, die wirklich nötig sind, um das Ziel zu erreichen:

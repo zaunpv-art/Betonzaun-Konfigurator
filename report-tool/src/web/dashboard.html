@@ -5,42 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wochenbericht</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700;800&family=Ubuntu:wght@500;700&display=swap">
 <style>
-  /* Wattstone look: near-black, signal yellow, warm off-white, Inter, rounded */
-  :root {
-    --ink: #1b1b1b; --yellow: #ffe24d; --yellow-dark: #f5d800; --bg: #f4f4f1; --card: #fff;
-    --line: #ebebe8; --muted: #62625e; --good: #279a4b; --bad: #d64242; --radius: 12px;
+  /* Themes. Each tab sets body[data-theme]:
+     neutral   – "Alle" and Wochenbericht: greys, no brand colour
+     wattstone – wattstone.de: near-black, signal yellow, warm off-white, Inter
+     betonga   – betonzaun.de: navy, magenta call-to-action, blue highlight, Ubuntu / DM Sans
+     Topic colours (projects) stay the same in every theme. */
+  :root, body[data-theme="neutral"] {
+    --ink: #24272b; --on-ink: #fff; --accent: #2f3338; --accent-dark: #16181b; --on-accent: #fff;
+    --hl-bg: #dfe2e6; --hl-color: inherit; --topbar: #2f3338; --badge: #fff; --badge-ink: #24272b;
+    --bg: #f4f5f6; --card: #fff; --line: #e6e8ea; --muted: #646a71; --good: #279a4b; --bad: #d64242;
+    --radius: 12px; --btn-radius: 10px; --font: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; --font-head: var(--font);
   }
+  body[data-theme="wattstone"] {
+    --ink: #1b1b1b; --on-ink: #ffe24d; --accent: #ffe24d; --accent-dark: #f5d800; --on-accent: #1b1b1b;
+    --hl-bg: #ffe24d; --topbar: #1b1b1b; --badge: #ffe24d; --badge-ink: #1b1b1b;
+    --bg: #f4f4f1; --line: #ebebe8; --muted: #62625e;
+  }
+  body[data-theme="betonga"] {
+    --ink: #0d1f3c; --on-ink: #fff; --accent: #e91e8c; --accent-dark: #b5006a; --on-accent: #fff;
+    --hl-bg: transparent; --hl-color: #1e88e5; --topbar: #0d1f3c; --badge: #e91e8c; --badge-ink: #fff;
+    --bg: #f5f7fb; --line: #e2e7ef; --muted: #5a6880; --btn-radius: 999px; --radius: 14px;
+    --font: "DM Sans", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; --font-head: Ubuntu, var(--font);
+  }
+  body[data-theme="betonga"] button.primary { background: linear-gradient(135deg, #e91e8c, #b5006a); box-shadow: 0 4px 14px rgba(233,30,140,.3); }
+  body[data-theme="betonga"] .kpi.hero .value, body[data-theme="betonga"] .kpi.hero .up { color: #45d9fd; }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.5 Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); }
-  .topbar { background: var(--ink); color: #fff; font-size: 12px; padding: 7px 16px; text-align: center; }
-  .topbar .badge { background: var(--yellow); color: var(--ink); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 9px; margin-right: 8px; font-size: 11px; }
-  .topbar b { color: var(--yellow); }
+  body { margin: 0; font: 14px/1.5 var(--font); background: var(--bg); color: var(--ink); }
+  .topbar { background: var(--topbar); color: #fff; font-size: 12px; padding: 7px 16px; text-align: center; }
+  .topbar .badge { background: var(--badge); color: var(--badge-ink); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 9px; margin-right: 8px; font-size: 11px; }
+  .topbar b { color: var(--on-ink); }
   .nav { background: #fff; border-bottom: 1px solid var(--line); }
   .nav .in { max-width: 1180px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .nav img { height: 26px; display: block; }
+  .nav .logos { display: flex; align-items: center; gap: 14px; min-height: 30px; }
+  .nav .logos img { height: 26px; display: block; }
+  .nav .logos img[hidden] { display: none; }
+  .nav .logos .wordmark { font-weight: 800; font-size: 18px; letter-spacing: -.02em; }
+  .nav .logos .wordmark small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  body[data-theme="neutral"] .nav .logos img.mini { height: 16px; filter: grayscale(1); opacity: .55; }
   .nav .sub { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   body.embed .topbar, body.embed .nav { display: none; }
   main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
   header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; justify-content: space-between; margin-bottom: 20px; }
   .brand { display: none; }
   h1 { font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; margin: 0; }
-  h1 .hl { background: linear-gradient(transparent 60%, var(--yellow) 60%); padding: 0 4px; }
+  h1, h2, .proj h3 { font-family: var(--font-head); }
+  h1 .hl { background: linear-gradient(transparent 60%, var(--hl-bg) 60%); color: var(--hl-color); padding: 0 4px; }
+  .eyebrow { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 6px; }
   h2 { font-size: 17px; font-weight: 800; letter-spacing: -.01em; margin: 0 0 12px; }
   .range { color: var(--muted); margin-top: 6px; font-weight: 500; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button, select, input, textarea { font: inherit; color: inherit; }
-  button { border: 1px solid var(--ink); background: #fff; padding: 8px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; transition: background .15s, transform .05s; }
+  button { border: 1px solid var(--ink); background: #fff; padding: 8px 14px; border-radius: var(--btn-radius); cursor: pointer; font-weight: 600; transition: background .15s, transform .05s; }
   button:hover { background: var(--bg); }
   button:active { transform: translateY(1px); }
-  button.primary { background: var(--yellow); color: var(--ink); border-color: var(--yellow); font-weight: 800; }
-  button.primary:hover { background: var(--yellow-dark); border-color: var(--yellow-dark); }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 800; }
+  button.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
   button.dark { background: var(--ink); color: #fff; }
   button.dark:hover { background: #000; }
   button:disabled { opacity: .5; cursor: default; }
   input, select, textarea { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
-  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 1px; border-color: var(--ink); }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--ink); }
   textarea { width: 100%; min-height: 60px; resize: vertical; }
   .grid { display: grid; gap: 14px; }
   .kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 14px; }
@@ -50,58 +76,59 @@
   .kpi .value { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .kpi.hero { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .kpi.hero .value { color: var(--yellow); }
+  .kpi.hero .value { color: var(--on-ink); }
   .kpi.hero .label, .kpi.hero .sub { color: #bdbdb8; }
-  .kpi.hero .up { color: var(--yellow); } .kpi.hero .down { color: #ff8a80; }
+  .kpi.hero .up { color: var(--on-ink); } .kpi.hero .down { color: #ff8a80; }
   .up { color: var(--good); font-weight: 700; } .down { color: var(--bad); font-weight: 700; }
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 6px 4px; border-bottom: 1px solid var(--line); }
   td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   tfoot td { font-weight: 800; border-bottom: 0; font-size: 15px; padding-top: 12px; }
-  tfoot td.n { background: var(--yellow); border-radius: 8px; padding: 6px 10px; }
+  tfoot td.n { background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 6px 10px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
   .tag.api { background: #e3f3e7; color: var(--good); }
-  .tag.claude { background: var(--ink); color: var(--yellow); }
+  .tag.claude { background: var(--ink); color: var(--on-ink); }
   .muted { color: var(--muted); }
   .board { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
   .col { background: var(--bg); border-radius: 12px; padding: 10px; }
   .col h3 { font-size: 13px; font-weight: 800; margin: 2px 2px 10px; display: flex; justify-content: space-between; align-items: center; }
-  .col h3 .count { background: var(--ink); color: var(--yellow); border-radius: 999px; font-size: 11px; padding: 1px 8px; }
+  .col h3 .count { background: var(--ink); color: var(--on-ink); border-radius: 999px; font-size: 11px; padding: 1px 8px; }
   .task { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
   .task .t { font-weight: 700; }
   .task .meta { font-size: 12px; color: var(--muted); }
-  .task .note { font-size: 12px; margin-top: 6px; color: #333; white-space: pre-wrap; border-left: 3px solid var(--yellow); padding-left: 8px; }
+  .task .note { font-size: 12px; margin-top: 6px; color: #333; white-space: pre-wrap; border-left: 3px solid var(--accent); padding-left: 8px; }
   .task .actions { display: flex; gap: 6px; margin-top: 8px; }
   .task select { font-size: 12px; padding: 3px 6px; border-radius: 8px; }
   .task button { font-size: 12px; padding: 3px 9px; border-radius: 8px; border-color: var(--line); }
   .update { background: var(--bg); border-left: 4px solid #c9c9c3; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
-  .update.claude { border-color: var(--yellow); }
+  .update.claude { border-color: var(--on-ink); }
   .update .t { font-weight: 800; }
   .update .b { white-space: pre-wrap; font-size: 13px; color: #333; margin-top: 2px; }
   .update .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
   .update .meta button, td button { font-size: 11px; padding: 0 7px; border-color: var(--line); border-radius: 6px; }
   details summary { cursor: pointer; color: var(--ink); font-weight: 700; margin-top: 10px; }
-  details summary::marker { color: var(--yellow-dark); }
+  details summary::marker { color: var(--accent-dark); }
   form.inline { display: grid; gap: 8px; margin-top: 10px; }
   form.inline .row > * { flex: 1; }
   .errors { background: #fdecec; color: var(--bad); padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; display: none; font-weight: 600; }
-  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--yellow); font-weight: 700; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--on-ink); font-weight: 700; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
   .status-line { font-size: 12px; color: var(--muted); margin-top: 18px; }
   code { background: #fff; border: 1px solid var(--line); padding: 1px 5px; border-radius: 6px; font-size: 12px; word-break: break-all; }
   .loading main { opacity: .55; }
   @media (max-width: 600px) { h1 { font-size: 32px; } }
   /* Tabs */
-  .tabs { display: flex; gap: 4px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tabs .sep { width: 1px; background: var(--line); margin: 4px 6px; }
   .tabs a { text-decoration: none; color: var(--muted); font-weight: 700; padding: 6px 12px; border-radius: 999px; }
-  .tabs a.active { background: var(--ink); color: var(--yellow); }
+  .tabs a.active { background: var(--ink); color: var(--on-ink); }
   .view[hidden] { display: none; }
   /* Projects */
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
   .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
   .seg button { border: 0; border-radius: 999px; padding: 5px 14px; background: transparent; }
-  .seg button.on { background: var(--ink); color: var(--yellow); }
+  .seg button.on { background: var(--ink); color: var(--on-ink); }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
   .chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
   .chip b { font-weight: 800; }
@@ -125,9 +152,10 @@
   .projects { display: grid; gap: 12px; }
   .proj { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 14px; padding: 16px 18px; }
   .proj .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
-  .co { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; background: var(--ink); color: var(--yellow); }
-  .co.betonzaun { background: #e7e7e2; color: var(--ink); }
-  .co.beide { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .co { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; background: var(--ink); color: var(--on-ink); }
+  .co.wattstone { background: #1b1b1b; color: #ffe24d; }
+  .co.betonzaun { background: #0d1f3c; color: #fff; }
+  .co.beide { background: #fff; color: #24272b; box-shadow: inset 0 0 0 1.5px #24272b; }
   .st { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--bg); color: var(--muted); white-space: nowrap; }
   .st::before { margin-right: 4px; }
   .st.open::before { content: '○'; }
@@ -163,7 +191,7 @@
   .comment .who { font-size: 12px; color: var(--muted); }
   .comment .who b { color: var(--ink); }
   .comment p { margin: 2px 0 0; white-space: pre-wrap; }
-  .comment.claude { border-left: 3px solid var(--yellow); }
+  .comment.claude { border-left: 3px solid var(--accent); }
   .addcomment { display: flex; gap: 6px; }
   .addcomment textarea { min-height: 38px; }
   .projops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
@@ -193,12 +221,19 @@
   dialog .df { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: var(--bg); }
 </style>
 </head>
-<body>
-<div class="topbar"><span class="badge">Intern</span>Projekte, Aufgaben &amp; Wochenbericht · Wattstone &amp; Betonzaun – Bericht <b>jeden Montag</b> per E-Mail</div>
+<body data-theme="neutral">
+<div class="topbar"><span class="badge">Intern</span><span id="topbarText"></span></div>
 <div class="nav"><div class="in">
-  <img src="logo.png" alt="Wattstone" id="logo">
+  <div class="logos">
+    <span class="wordmark" id="wordmark">Alle Firmen<small>Wattstone GmbH · Betonga</small></span>
+    <img src="logo.png" alt="Wattstone GmbH" id="logoWs" class="mini">
+    <img src="logo-betonga.svg" alt="Betonga – Betonzaun.de" id="logoBg" class="mini">
+  </div>
   <nav class="tabs">
-    <a href="#projekte" data-tab="projekte">Projekte</a>
+    <a href="#alle" data-tab="alle">Alle</a>
+    <a href="#wattstone" data-tab="wattstone">Wattstone GmbH</a>
+    <a href="#betonga" data-tab="betonga">Betonga</a>
+    <span class="sep" aria-hidden="true"></span>
     <a href="#bericht" data-tab="bericht">Wochenbericht</a>
   </nav>
 </div></div>
@@ -208,6 +243,7 @@
 <section class="view" id="view-projekte">
   <header>
     <div>
+      <div class="eyebrow" id="eyebrow"></div>
       <h1><span class="hl">Projekte</span> &amp; Aufgaben</h1>
       <div class="range">Jedes Projekt in Schritte aufgeteilt – der Balken zeigt, wie weit es ist.</div>
     </div>
@@ -215,11 +251,6 @@
   </header>
 
   <div class="toolbar">
-    <div class="seg" id="companyFilter">
-      <button data-co="" class="on">Alle</button>
-      <button data-co="wattstone">Wattstone</button>
-      <button data-co="betonzaun">Betonzaun</button>
-    </div>
     <div class="row">
       <input type="search" id="search" placeholder="Suchen …" style="min-width:200px">
       <select id="statusFilter">
@@ -385,12 +416,39 @@ function author() {
 }
 
 // ─── Tabs ───────────────────────────────────────────────────────────────────
+// Company tabs show that company's projects (plus those for both) in its website's colours;
+// "Alle" and the weekly report are neutral.
+const TABS = {
+  alle:      { theme: 'neutral',   company: '',          eyebrow: 'Alle Firmen · Wattstone GmbH & Betonga', top: 'Projekte beider Firmen' },
+  wattstone: { theme: 'wattstone', company: 'wattstone', eyebrow: 'Wattstone GmbH · wattstone.de',          top: 'Wattstone GmbH – Projekte &amp; Aufgaben' },
+  betonga:   { theme: 'betonga',   company: 'betonzaun', eyebrow: 'Betonga · betonzaun.de',                 top: 'Betonga · Betonzaun.de – Projekte &amp; Aufgaben' },
+  bericht:   { theme: 'neutral',   report: true,         top: 'Wochenbericht beider Firmen' },
+}
 function showTab() {
-  const tab = location.hash === '#bericht' ? 'bericht' : 'projekte'
+  let tab = location.hash.slice(1)
+  if (tab === 'projekte') tab = 'alle'
+  if (!TABS[tab]) tab = localStorage.getItem('lastTab') || 'alle'
+  if (!TABS[tab]) tab = 'alle'
+  if (!TABS[tab].report) localStorage.setItem('lastTab', tab)
+  const cfg = TABS[tab]
+  document.body.dataset.theme = cfg.theme
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab))
-  $('view-projekte').hidden = tab !== 'projekte'
-  $('view-bericht').hidden = tab !== 'bericht'
-  if (tab === 'bericht') loadReport(); else loadProjects()
+  $('topbarText').innerHTML = `${cfg.top} – Bericht an die Geschäftsführung <b>jeden Montag</b> per E-Mail`
+  // Logo: the brand's own on its tab, both small and grey on the neutral tabs
+  const neutral = cfg.theme === 'neutral'
+  $('wordmark').hidden = !neutral
+  $('logoWs').hidden = !(neutral || tab === 'wattstone')
+  $('logoBg').hidden = !(neutral || tab === 'betonga')
+  for (const id of ['logoWs', 'logoBg']) $(id).classList.toggle('mini', neutral)
+  document.title = (cfg.report ? 'Wochenbericht' : 'Projekte') + (cfg.company ? ' · ' + ({ wattstone: 'Wattstone GmbH', betonzaun: 'Betonga' })[cfg.company] : '')
+  $('view-projekte').hidden = Boolean(cfg.report)
+  $('view-bericht').hidden = !cfg.report
+  if (cfg.report) return loadReport()
+  $('eyebrow').textContent = cfg.eyebrow
+  filters.company = cfg.company
+  filters.topic = ''
+  if (tasks.length) renderProjects()
+  loadProjects()
 }
 window.addEventListener('hashchange', showTab)
 
@@ -398,7 +456,7 @@ window.addEventListener('hashchange', showTab)
 let catalog = { companies: [], topics: [], templates: [] }
 let tasks = []
 const open = new Set(JSON.parse(sessionStorage.getItem('openProjects') || '[]'))
-const filters = { company: localStorage.getItem('companyFilter') || '', status: 'active', q: '', topic: '' }
+const filters = { company: '', status: 'active', q: '', topic: '' }
 const saveOpen = () => sessionStorage.setItem('openProjects', JSON.stringify([...open]))
 
 async function loadProjects() {
@@ -424,7 +482,6 @@ function visible(t) {
 }
 
 function renderProjects() {
-  document.querySelectorAll('#companyFilter button').forEach((b) => b.classList.toggle('on', b.dataset.co === filters.company))
   const scope = tasks.filter((t) => !filters.company || t.company === filters.company || t.company === 'beide')
   const count = (s) => scope.filter((t) => t.status === s).length
   const weekAgo = Date.now() - 7 * 864e5
@@ -585,10 +642,6 @@ $('projectList').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches('.addcomment textarea')) e.target.form.requestSubmit()
 })
 
-$('companyFilter').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return
-  filters.company = b.dataset.co; localStorage.setItem('companyFilter', filters.company); renderProjects()
-})
 $('legend').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-topic]'); if (!b) return
   filters.topic = filters.topic === b.dataset.topic ? '' : b.dataset.topic; renderProjects()

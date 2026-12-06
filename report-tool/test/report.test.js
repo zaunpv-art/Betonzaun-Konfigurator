@@ -188,7 +188,7 @@ test('projects: steps drive progress and status, reorder, comments', () => {
   assert.equal(t.status, 'open')
   assert.deepEqual(t.progress, { done: 0, total: 4, percent: 0, next_step: 'Bilder auswählen' })
   assert.equal(t.subtasks[2].note, 'A4 quer')
-  assert.equal(t.company_label, 'Betonzaun')
+  assert.equal(t.company_label, 'Betonga')
 
   let u = svc.updateSubtask(t.subtasks[0].id, { status: 'done' })
   assert.equal(u.status, 'in_progress')            // first finished step starts the project
@@ -252,5 +252,5 @@ test('Claude breakdown request and parsing', async () => {
   assert.equal(sent.body.output_config.format.type, 'json_schema')
   assert.equal(sent.body.fallbacks, 'default')
   assert.match(sent.headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/)
-  assert.match(sent.body.messages[0].content, /Firma: Betonzaun/)
+  assert.match(sent.body.messages[0].content, /Firma: Betonga/)
 })

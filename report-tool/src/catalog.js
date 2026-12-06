@@ -8,9 +8,9 @@
  */
 
 export const COMPANIES = {
-  wattstone: { label: 'Wattstone', short: 'WS' },
-  betonzaun: { label: 'Betonzaun', short: 'BZ' },
-  beide: { label: 'Beide', short: 'WS+BZ' },
+  wattstone: { label: 'Wattstone GmbH', short: 'WS', site: 'wattstone.de' },
+  betonzaun: { label: 'Betonga', short: 'BG', site: 'betonzaun.de' },
+  beide: { label: 'Beide Firmen', short: 'WS+BG' },
 }
 
 /**

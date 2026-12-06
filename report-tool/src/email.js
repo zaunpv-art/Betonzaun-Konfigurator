@@ -109,7 +109,7 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
     </tr></table>`
   }
   const companyPill = (t) => t.company_label
-    ? `<span style="display:inline-block;background:${t.company === 'wattstone' ? C.ink : t.company === 'beide' ? '#fff' : '#e7e7e2'};color:${t.company === 'wattstone' ? C.yellow : C.ink};${t.company === 'beide' ? `border:1.5px solid ${C.ink};` : ''}font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
+    ? `<span style="display:inline-block;background:${t.company === 'wattstone' ? C.ink : t.company === 'beide' ? '#fff' : '#0d1f3c'};color:${t.company === 'wattstone' ? C.yellow : t.company === 'beide' ? C.ink : '#fff'};${t.company === 'beide' ? `border:1.5px solid ${C.ink};` : ''}font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
   const card = (t) => {
     const p = t.progress
     const doneNow = t.steps_done_this_week ?? []

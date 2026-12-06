@@ -27,6 +27,9 @@ const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url),
 const ASSETS = {
   '/logo.png': readFileSync(new URL('./web/logo.png', import.meta.url)),
   '/logo-light.png': readFileSync(new URL('./web/logo-light.png', import.meta.url)),
+  '/logo-betonga.png': readFileSync(new URL('./web/logo-betonga.png', import.meta.url)),
+  '/logo-betonga-light.png': readFileSync(new URL('./web/logo-betonga-light.png', import.meta.url)),
+  '/logo-betonga.svg': readFileSync(new URL('./web/logo-betonga.svg', import.meta.url)),
 }
 const backend = { ...service, sendReport }
 
@@ -99,7 +102,7 @@ async function route(req, res) {
 
   if (p === '/health') return send(res, 200, { ok: true })
   if (req.method === 'GET' && ASSETS[p]) {
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' })
+    res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
     return res.end(ASSETS[p])
   }
 
