@@ -8,8 +8,11 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { channelLabel } from '../channels.js'
+import { COMPANIES, TOPICS, TEMPLATES } from '../catalog.js'
 
 const STATUS = z.enum(['open', 'in_progress', 'blocked', 'done'])
+const COMPANY = z.enum(Object.keys(COMPANIES))
+const TOPIC = z.string().describe(`One of: ${Object.entries(TOPICS).map(([id, l]) => `${id} (${l})`).join(', ')}`)
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD')
 
 const ok = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] })
@@ -26,39 +29,99 @@ export function createMcpServer(backend) {
     { name: 'betonzaun-report', version: '1.0.0' },
     {
       instructions:
-        'Report tool of the company intranet. Use it to keep the task list current (create tasks, ' +
-        'set status open / in_progress / blocked / done with a short note on what changed) and to file ' +
-        'reports, e.g. the weekly ads performance, so they appear in the weekly e-mail to the boss. ' +
-        'Dates are YYYY-MM-DD. Money is in EUR unless stated. Write notes in German.',
+        'Report tool of the company intranet. The user works for two companies: Wattstone (solar fences, ' +
+        'wall and balcony PV) and Betonzaun (concrete and wood-concrete fences). Tasks are projects with an ' +
+        'ordered list of steps; the progress bar is the share of steps done. When the user starts something ' +
+        'new, create it with create_task and ALWAYS break it into the steps needed to reach the goal. ' +
+        'While they work, tick steps off with update_subtask (status done, short note) and add comments. ' +
+        'Also file reports, e.g. the weekly ads performance, so they appear in the weekly e-mail to the boss. ' +
+        'Look up ids with list_tasks / get_task; never guess them. Dates are YYYY-MM-DD, money in EUR. ' +
+        'Write titles, steps and notes in German.',
     },
   )
 
   server.registerTool('list_tasks', {
     title: 'Aufgaben anzeigen',
-    description: 'List tasks with their status. Filter by status or owner. Use before updating, to find the task id.',
-    inputSchema: { status: STATUS.optional(), owner: z.string().optional(), include_done: z.boolean().optional() },
+    description: 'List tasks (projects) with progress, next step and steps. Filter by company, topic, status or owner.',
+    inputSchema: {
+      company: COMPANY.optional(), topic: z.string().optional(), status: STATUS.optional(),
+      owner: z.string().optional(), include_done: z.boolean().optional(),
+    },
     annotations: { readOnlyHint: true },
-  }, wrap(({ status, owner, include_done }) => backend.listTasks({ status, owner, includeDone: include_done ?? false })))
+  }, wrap(({ include_done, ...f }) => backend.listTasks({ ...f, includeDone: include_done ?? false })))
+
+  server.registerTool('get_task', {
+    title: 'Aufgabe im Detail',
+    description: 'One task with all steps (ids, status, notes), comments and history.',
+    inputSchema: { id: z.number().int() },
+    annotations: { readOnlyHint: true },
+  }, wrap(({ id }) => backend.getTask(id)))
 
   server.registerTool('create_task', {
-    title: 'Aufgabe anlegen',
-    description: 'Create a task on the task list (e.g. something the user starts working on).',
+    title: 'Aufgabe anlegen und in Schritte aufteilen',
+    description:
+      'Create a task (project) and its steps. Break the goal into 5–14 concrete, checkable steps in the ' +
+      'order they are done: clarify goal/scope and gather material first, then the work itself, then ' +
+      'checks, review and approval by everyone involved, then publishing/upload/print and, where useful, ' +
+      'evaluation. Make the steps specific to the company and task, not generic. Give a clear title, e.g. ' +
+      '"Betonzaun Produktkatalog 2027". Typical sequences for reference:\n' +
+      Object.values(TEMPLATES).map((t) => `- ${t.label}: ${t.steps.join(' → ')}`).join('\n'),
     inputSchema: {
-      title: z.string().min(1), description: z.string().optional(), status: STATUS.optional(),
-      owner: z.string().optional().describe('Who works on it'), due_date: DATE.optional(), note: z.string().optional(),
+      title: z.string().min(1),
+      company: COMPANY.describe('wattstone, betonzaun or beide'),
+      topic: TOPIC,
+      description: z.string().optional().describe('Goal and scope in 1–3 sentences'),
+      subtasks: z.array(z.object({
+        title: z.string().min(1), note: z.string().optional(),
+        status: STATUS.optional().describe('Only if the step is already started or done'),
+      })).min(1),
+      owner: z.string().optional(), due_date: DATE.optional(), status: STATUS.optional(),
     },
   }, wrap((args) => backend.createTask(args, 'claude')))
 
   server.registerTool('update_task', {
-    title: 'Aufgabe aktualisieren',
-    description: 'Change a task: status and/or a progress note (what was done, what is next, what blocks it). ' +
-      'Every call is logged in the task history and the latest note shows in the weekly report.',
+    title: 'Aufgabe ändern',
+    description: 'Change a task: title, description, company, topic, owner, due date, or status (e.g. blocked) with a note. ' +
+      'Status follows the steps automatically (all steps done → done), so normally update steps instead.',
     inputSchema: {
       id: z.number().int(), status: STATUS.optional(), note: z.string().optional(),
       title: z.string().optional(), description: z.string().optional(), owner: z.string().optional(),
-      due_date: DATE.nullable().optional(),
+      company: COMPANY.optional(), topic: z.string().optional(), due_date: DATE.nullable().optional(),
     },
   }, wrap(({ id, ...rest }) => backend.updateTask(id, rest, 'claude')))
+
+  server.registerTool('add_subtasks', {
+    title: 'Schritte hinzufügen',
+    description: 'Add steps to a task. position (0-based) inserts them before that step; default: at the end.',
+    inputSchema: {
+      task_id: z.number().int(),
+      subtasks: z.array(z.object({ title: z.string().min(1), note: z.string().optional() })).min(1),
+      position: z.number().int().min(0).optional(),
+    },
+  }, wrap(({ task_id, subtasks, position }) => backend.addSubtasks(task_id, subtasks, { position, source: 'claude' })))
+
+  server.registerTool('update_subtask', {
+    title: 'Schritt aktualisieren',
+    description: 'Tick off or change one step: status (open, in_progress, blocked, done), note, title, or move it ' +
+      '(move: up/down, or position). Use the step id from get_task.',
+    inputSchema: {
+      id: z.number().int(), status: STATUS.optional(), note: z.string().optional(), title: z.string().optional(),
+      move: z.enum(['up', 'down']).optional(), position: z.number().int().min(0).optional(),
+    },
+  }, wrap(({ id, ...rest }) => backend.updateSubtask(id, rest, 'claude')))
+
+  server.registerTool('delete_subtask', {
+    title: 'Schritt löschen',
+    description: 'Remove a step that is not needed. Only when the user agrees.',
+    inputSchema: { id: z.number().int() },
+    annotations: { destructiveHint: true },
+  }, wrap(({ id }) => backend.deleteSubtask(id, 'claude')))
+
+  server.registerTool('add_comment', {
+    title: 'Kommentar schreiben',
+    description: 'Comment on a task or on one of its steps (subtask_id): decisions, feedback, links, open questions.',
+    inputSchema: { task_id: z.number().int(), body: z.string().min(1), subtask_id: z.number().int().optional() },
+  }, wrap(({ task_id, ...rest }) => backend.addComment(task_id, rest, 'claude')))
 
   server.registerTool('post_ads_performance', {
     title: 'Ads-Performance melden',

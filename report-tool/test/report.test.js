@@ -146,14 +146,26 @@ test('MCP connector: list tools and update a task as Claude', async () => {
 
   const tools = await mcp('/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' })
   const names = tools.json.result.tools.map((t) => t.name)
-  for (const n of ['list_tasks', 'create_task', 'update_task', 'post_ads_performance', 'post_update', 'add_cost', 'get_weekly_report', 'send_weekly_report']) {
+  for (const n of ['list_tasks', 'get_task', 'create_task', 'update_task', 'add_subtasks', 'update_subtask', 'add_comment', 'post_ads_performance', 'post_update', 'add_cost', 'get_weekly_report', 'send_weekly_report']) {
     assert.ok(names.includes(n), n)
   }
 
   const created = await mcp('/mcp/test-key', { jsonrpc: '2.0', id: 3, method: 'tools/call',
-    params: { name: 'create_task', arguments: { title: 'SEO Texte Holzzaun', status: 'in_progress' } } }, {})
+    params: { name: 'create_task', arguments: { title: 'SEO Texte Holzzaun', company: 'betonzaun', topic: 'content',
+      subtasks: [{ title: 'Keywords' }, { title: 'Texte' }, { title: 'Freigabe' }] } } }, {})
   const task = JSON.parse(created.json.result.content[0].text)
-  assert.equal(task.events[0].source, 'claude')
+  assert.equal(task.events.at(-1).source, 'claude')
+  assert.equal(task.subtasks.length, 3)
+
+  const ticked = await mcp('/mcp', { jsonrpc: '2.0', id: 31, method: 'tools/call',
+    params: { name: 'update_subtask', arguments: { id: task.subtasks[0].id, status: 'done', note: 'Liste steht' } } })
+  const after = JSON.parse(ticked.json.result.content[0].text)
+  assert.equal(after.progress.done, 1)
+  assert.equal(after.status, 'in_progress')
+
+  const noSteps = await mcp('/mcp', { jsonrpc: '2.0', id: 32, method: 'tools/call',
+    params: { name: 'create_task', arguments: { title: 'x', company: 'wattstone', topic: 'ads', subtasks: [] } } })
+  assert.equal(noSteps.json.result.isError, true)
 
   const ads = await mcp('/mcp', { jsonrpc: '2.0', id: 4, method: 'tools/call',
     params: { name: 'post_ads_performance', arguments: { channel: 'microsoft_ads', period_start: '2026-11-30', spend: 50, summary: 'Test' } } })
@@ -166,4 +178,79 @@ test('MCP connector: list tools and update a task as Claude', async () => {
   assert.equal(bad.json.result.isError, true)
 
   assert.equal((await mcp('/mcp/wrong-key', { jsonrpc: '2.0', id: 6, method: 'tools/list' }, {})).status, 401)
+})
+
+test('projects: steps drive progress and status, reorder, comments', () => {
+  const t = svc.createTask({
+    title: 'Betonzaun Produktkatalog 2027', company: 'betonzaun', topic: 'grafik',
+    subtasks: ['Bilder auswählen', 'Texte schreiben', { title: 'Layout', note: 'A4 quer' }, 'Freigabe'],
+  })
+  assert.equal(t.status, 'open')
+  assert.deepEqual(t.progress, { done: 0, total: 4, percent: 0, next_step: 'Bilder auswählen' })
+  assert.equal(t.subtasks[2].note, 'A4 quer')
+  assert.equal(t.company_label, 'Betonzaun')
+
+  let u = svc.updateSubtask(t.subtasks[0].id, { status: 'done' })
+  assert.equal(u.status, 'in_progress')            // first finished step starts the project
+  assert.equal(u.progress.percent, 25)
+  assert.equal(u.progress.next_step, 'Texte schreiben')
+
+  u = svc.updateSubtask(t.subtasks[3].id, { move: 'up' })   // Freigabe before Layout
+  assert.deepEqual(u.subtasks.map((s) => s.title), ['Bilder auswählen', 'Texte schreiben', 'Freigabe', 'Layout'])
+  u = svc.addSubtasks(t.id, ['Druckdaten vorbereiten'], { position: 1 })
+  assert.equal(u.subtasks[1].title, 'Druckdaten vorbereiten')
+  assert.deepEqual(u.subtasks.map((s) => s.position), [0, 1, 2, 3, 4])
+
+  for (const st of u.subtasks) u = svc.updateSubtask(st.id, { status: 'done' })
+  assert.equal(u.status, 'done')                   // all steps done → project done
+  assert.ok(u.done_at)
+  u = svc.updateSubtask(u.subtasks[4].id, { status: 'open' })
+  assert.equal(u.status, 'in_progress')            // reopening a step reopens the project
+
+  u = svc.deleteSubtask(u.subtasks[4].id)
+  assert.equal(u.status, 'done')
+
+  const c = svc.addComment(t.id, { body: 'Bitte Mosaik-Motiv aufs Cover', author: 'Fabian', subtask_id: u.subtasks[0].id })
+  assert.equal(c.author, 'Fabian')
+  assert.equal(svc.getTask(t.id).comments.length, 1)
+  assert.throws(() => svc.addComment(t.id, { body: '' }), /body is required/)
+  assert.throws(() => svc.createTask({ title: 'x', company: 'acme' }), /company must be/)
+
+  assert.ok(svc.listTasks({ company: 'betonzaun' }).some((x) => x.id === t.id))
+  assert.ok(!svc.listTasks({ company: 'wattstone' }).some((x) => x.id === t.id))
+})
+
+test('weekly report lists steps finished this week', async () => {
+  const t = svc.createTask({ title: 'Winter-Newsletter', company: 'wattstone', topic: 'newsletter', subtasks: ['Konzept', 'Texte'] })
+  svc.updateSubtask(t.subtasks[0].id, { status: 'done' })
+  const r = await svc.buildReport(dates.localDate())
+  const row = r.tasks.in_progress.find((x) => x.id === t.id)
+  assert.deepEqual(row.steps_done_this_week, ['Konzept'])
+  assert.ok(r.tasks.steps_done >= 1)
+  const html = renderHtml(r)
+  assert.match(html, /Winter-Newsletter/)
+  assert.match(html, /50 %/)
+})
+
+test('Claude breakdown request and parsing', async () => {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk')
+  const { setClient, breakdownTask } = await import('../src/breakdown.js')
+  let sent
+  const fakeFetch = async (url, init) => {
+    sent = { url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) }
+    const plan = { topic: 'grafik', subtasks: [{ title: 'Bilder auswählen', note: '' }, { title: ' Layout ', note: 'A4' }] }
+    return new Response(JSON.stringify({
+      id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+      content: [{ type: 'text', text: JSON.stringify(plan) }], usage: { input_tokens: 1, output_tokens: 1 },
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  setClient(new Anthropic({ apiKey: 'test', fetch: fakeFetch, maxRetries: 0 }))
+  const plan = await breakdownTask({ title: 'Betonzaun Produktkatalog 2027', company: 'betonzaun' })
+  assert.deepEqual(plan, { topic: 'grafik', subtasks: [{ title: 'Bilder auswählen', note: '' }, { title: 'Layout', note: 'A4' }] })
+  assert.match(sent.url, /\/v1\/messages/)
+  assert.equal(sent.body.model, 'claude-opus-5-5')
+  assert.equal(sent.body.output_config.format.type, 'json_schema')
+  assert.equal(sent.body.fallbacks, 'default')
+  assert.match(sent.headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/)
+  assert.match(sent.body.messages[0].content, /Firma: Betonzaun/)
 })

@@ -5,11 +5,16 @@ Small, self-contained service for the company intranet:
 - **Weekly e-mail to the boss** (default Monday 08:00): shop sales, ad spend per
   channel, other costs, ROAS, cost per order, week-over-week change, further
   figures, task status and notes.
-- **Dashboard** for the intranet: same numbers live, any week, task board,
-  forms to add costs/notes, e-mail preview, "send now".
-- **Claude connector (MCP)**: Claude can create tasks, update their status with a
-  progress note, file the ads performance report and other figures, read the
-  report and (when asked) send it.
+- **Projects** for both companies (Wattstone, Betonzaun), grouped by topic.
+  Every project is split into ordered steps; the progress bar is the share of
+  steps done. Steps can be ticked off, reordered, noted and commented on. The
+  project status follows the steps (first step done → "In Arbeit", all done →
+  "Erledigt"; "Blockiert" is set by hand with a reason).
+- **Dashboard** for the intranet with two tabs: "Projekte" and "Wochenbericht"
+  (numbers for any week, forms to add costs/notes, e-mail preview, "send now").
+- **Claude connector (MCP)**: Claude creates projects and breaks them into
+  steps, ticks steps off and comments while you work, files the ads performance
+  report and other figures, reads the report and (when asked) sends it.
 
 Node ≥ 22.13, three dependencies (nodemailer, MCP SDK, zod), SQLite built in. No
 build step.
@@ -29,6 +34,21 @@ off-white `#f4f4f1`, Inter, rounded corners. Logo: `src/web/logo.png` (light
 backgrounds) and `src/web/logo-light.png` (dark backgrounds, used in the e-mail,
 where it is embedded so it shows without loading anything). Replace those two
 files to change the logo; `COMPANY_NAME` sets the name.
+
+## Projects and steps
+
+Topics and step templates are in `src/catalog.js`, built from the kind of work in
+past invoices (configurator, landing pages, sales actions, Meta ads, renders,
+content/SEO, newsletters, legal). Edit them freely.
+
+"Neues Projekt" in the dashboard: title, company, topic, then either
+**✨ Mit Claude aufteilen** (needs `ANTHROPIC_API_KEY`; Claude proposes the steps,
+which you can edit before saving) or a template. Through the Claude connector
+Claude always splits a new task itself, no key needed for that.
+
+`npm run import-history` loads the past invoice work (`src/data/history.json`) as
+finished projects, so the board starts with a record of what was done. Their
+completion date is unknown, so they don't count as "done this week".
 
 ## Where the numbers come from
 
@@ -69,8 +89,13 @@ service and is plugged in one of these ways (pick what fits the intranet):
 | GET | `/api/report?week=YYYY-MM-DD` | whole report for the week containing that date (default: last week) |
 | POST | `/api/report/send` | `{ "week"?, "to"?: [..] }` send now |
 | GET | `/api/reports` | e-mails already sent |
-| GET/POST | `/api/tasks` | list (`?status=&owner=`) / create `{title, description, status, owner, due_date, note}` |
+| GET/POST | `/api/tasks` | list (`?company=&topic=&status=&owner=&comments=true`) / create `{title, company, topic, description, owner, due_date, subtasks: [...]}` |
 | GET/PATCH/DELETE | `/api/tasks/:id` | `PATCH {status?, note?, …}` – each change is logged with its source |
+| POST | `/api/tasks/:id/subtasks` | `{subtasks: [{title, note}], position?}` add steps |
+| PATCH/DELETE | `/api/subtasks/:id` | `{status?, note?, title?, move?: "up"\|"down", position?}` |
+| POST | `/api/tasks/:id/comments` | `{body, author?, subtask_id?}`; `DELETE /api/comments/:id` |
+| GET | `/api/catalog` | companies, topics, step templates |
+| POST | `/api/breakdown` | `{title, description?, company?}` → steps proposed by Claude |
 | GET/POST | `/api/updates` | notes/reports `{kind, channel, title, body, data, period_start}` |
 | GET/POST | `/api/costs` | `{date, category, amount, note}` |
 | DELETE | `/api/updates/:id`, `/api/costs/:id` | |
@@ -81,9 +106,10 @@ from it – tell me what it uses and I'll wire it in.
 
 ## Connecting Claude
 
-The tool exposes these MCP tools: `list_tasks`, `create_task`, `update_task`,
-`post_ads_performance`, `post_update`, `add_cost`, `get_weekly_report`,
-`send_weekly_report`.
+The tool exposes these MCP tools: `list_tasks`, `get_task`, `create_task` (always
+with steps), `update_task`, `add_subtasks`, `update_subtask`, `delete_subtask`,
+`add_comment`, `post_ads_performance`, `post_update`, `add_cost`,
+`get_weekly_report`, `send_weekly_report`.
 
 **Claude Code:**
 
@@ -113,8 +139,10 @@ The server must be reachable over HTTPS from the internet for this option.
 
 Then just tell Claude things like:
 
-- "Ich arbeite jetzt an der Winterkampagne – leg das als Aufgabe an, in Arbeit."
-- "Die Produktfotos sind fertig, Aufgabe auf erledigt."
+- "Ich mache den Betonzaun Produktkatalog 2027 – leg das Projekt an." → Claude
+  creates it with the steps (images, texts, layout, review, print data, upload …).
+- "Bilder und Texte für den Katalog sind fertig." → Claude ticks those steps off.
+- "Kommentar zum Katalog: Fabian will Holz-Beton weiter vorne."
 - *(paste or attach the Google Ads report)* "Trag die Ads-Performance für letzte
   Woche ins Report-Tool ein, mit kurzer Zusammenfassung."
 - "Wie sieht der Wochenbericht für KW 49 aus?"

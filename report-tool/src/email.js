@@ -100,16 +100,35 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
       `<tr>${td(esc(k))}${td(`<b>${esc(typeof v === 'number' ? num(v, 2) : v)}</b>`, true)}</tr>`).join('')}</table>`)
   }
 
-  parts.push(h2('Aufgaben'))
-  const taskList = (title, list) => !list.length ? '' : `<p style="font-size:13px;font-weight:800;margin:14px 0 6px">${esc(title)}${pill(list.length)}</p>
-    ${list.map((t) => `<div style="border:1px solid ${C.line};border-radius:10px;padding:8px 12px;margin:0 0 6px;font-size:14px">
-      <b>${esc(t.title)}</b>${t.owner ? ` ${small('– ' + esc(t.owner))}` : ''}${t.last_note ? `<div style="font-size:12px;color:${C.muted};margin-top:2px">${esc(t.last_note)}</div>` : ''}</div>`).join('')}`
+  parts.push(h2('Projekte & Aufgaben'))
+  const bar = (pctDone) => {
+    const w = Math.max(0, Math.min(100, pctDone))
+    return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 2px"><tr>
+      ${w > 0 ? `<td width="${w}%" style="background:${C.yellow};height:8px;border-radius:8px 0 0 8px;font-size:0;line-height:0${w === 100 ? ';border-radius:8px' : ''}">&nbsp;</td>` : ''}
+      ${w < 100 ? `<td style="background:${C.line};height:8px;border-radius:${w > 0 ? '0 8px 8px 0' : '8px'};font-size:0;line-height:0">&nbsp;</td>` : ''}
+    </tr></table>`
+  }
+  const companyPill = (t) => t.company_label
+    ? `<span style="display:inline-block;background:${t.company === 'betonzaun' ? '#e7e7e2' : C.ink};color:${t.company === 'betonzaun' ? C.ink : C.yellow};font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
+  const card = (t) => {
+    const p = t.progress
+    const doneNow = t.steps_done_this_week ?? []
+    return `<div style="border:1px solid ${C.line};border-radius:12px;padding:12px 14px;margin:0 0 8px">
+      <div style="font-size:14px">${companyPill(t)}<b>${esc(t.title)}</b>${t.owner ? ` ${small('– ' + esc(t.owner))}` : ''}</div>
+      ${t.topic_label ? `<div style="font-size:12px;color:${C.muted};margin-top:2px">${esc(t.topic_label)}${t.due_date ? ' · fällig ' + esc(t.due_date.split('-').reverse().join('.')) : ''}</div>` : ''}
+      ${p.total ? `${bar(p.percent)}<div style="font-size:12px;color:${C.muted}"><b style="color:${C.ink}">${p.percent} %</b> · ${p.done}/${p.total} Schritte${p.next_step && t.status !== 'done' ? ` · als Nächstes: ${esc(p.next_step)}` : ''}</div>` : ''}
+      ${doneNow.length ? `<div style="font-size:12px;margin-top:6px">✓ diese Woche: ${doneNow.map(esc).join(', ')}</div>` : ''}
+      ${t.status === 'blocked' && t.last_note ? `<div style="font-size:12px;color:${C.bad};margin-top:4px">Blockiert: ${esc(t.last_note)}</div>` : ''}
+    </div>`
+  }
+  const group = (title, list) => !list.length ? '' : `<p style="font-size:13px;font-weight:800;margin:14px 0 6px">${esc(title)}${pill(list.length)}</p>${list.map(card).join('')}`
   const taskHtml = [
-    taskList('Diese Woche erledigt', r.tasks.done),
-    taskList('In Arbeit', r.tasks.in_progress),
-    taskList('Blockiert', r.tasks.blocked),
-    taskList('Offen', r.tasks.open),
+    group('Diese Woche abgeschlossen', r.tasks.done),
+    group('In Arbeit', r.tasks.in_progress),
+    group('Blockiert', r.tasks.blocked),
+    group('Geplant', r.tasks.open),
   ].join('')
+  if (r.tasks.steps_done) parts.push(`<p style="font-size:13px;color:${C.muted};margin:0 0 4px">${r.tasks.steps_done} Arbeitsschritte diese Woche erledigt.</p>`)
   parts.push(taskHtml || `<p style="color:${C.muted}">Keine Aufgaben erfasst.</p>`)
 
   if (r.updates.length) {
@@ -165,9 +184,13 @@ export function renderText(r) {
   ]
   const metrics = Object.entries(r.metrics ?? {})
   if (metrics.length) lines.push('', 'Weitere Kennzahlen:', ...metrics.map(([k, v]) => `  ${k}: ${v}`))
-  lines.push('', 'Aufgaben:')
+  lines.push('', 'Projekte & Aufgaben:')
   for (const [key, label] of Object.entries(STATUS_LABEL)) {
-    for (const t of r.tasks[key]) lines.push(`  [${label}] ${t.title}${t.owner ? ' – ' + t.owner : ''}`)
+    for (const t of r.tasks[key]) {
+      const p = t.progress
+      lines.push(`  [${label}]${t.company_label ? ' ' + t.company_label + ':' : ''} ${t.title}${p?.total ? ` – ${p.percent} % (${p.done}/${p.total})` : ''}`)
+      if (t.steps_done_this_week?.length) lines.push(`      ✓ ${t.steps_done_this_week.join(', ')}`)
+    }
   }
   if (r.updates.length) lines.push('', 'Updates:', ...r.updates.map((u) => `  • ${u.title}${u.body ? '\n    ' + u.body.replace(/\n/g, '\n    ') : ''}`))
   lines.push('', `Live-Ansicht: ${config.publicUrl}/?week=${r.week.start}`)

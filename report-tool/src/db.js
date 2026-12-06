@@ -1,7 +1,9 @@
 /**
  * SQLite storage (Node's built-in node:sqlite, no native module to compile).
  *
- * tasks        what someone is working on, with a status
+ * tasks        projects: title, description, company, topic, status
+ * subtasks     the ordered steps of a task; their progress is the task's progress
+ * comments     comments on a task or one of its steps
  * task_events  every status change / note on a task (who, when, what)
  * updates      reports and notes pushed by Claude or people, e.g. the weekly
  *              Google Ads performance; `data` holds the figures as JSON
@@ -78,11 +80,39 @@ export function getDb() {
       sent_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
 
+    CREATE TABLE IF NOT EXISTS subtasks (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      task_id     INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      position    INTEGER NOT NULL DEFAULT 0,
+      title       TEXT NOT NULL,
+      status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','blocked','done')),
+      note        TEXT NOT NULL DEFAULT '',
+      created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      done_at     TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS comments (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      task_id     INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      subtask_id  INTEGER REFERENCES subtasks(id) ON DELETE CASCADE,
+      author      TEXT NOT NULL DEFAULT '',
+      body        TEXT NOT NULL,
+      source      TEXT NOT NULL DEFAULT 'web',
+      created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_task_events_task ON task_events(task_id);
+    CREATE INDEX IF NOT EXISTS idx_subtasks_task    ON subtasks(task_id, position);
+    CREATE INDEX IF NOT EXISTS idx_comments_task    ON comments(task_id);
     CREATE INDEX IF NOT EXISTS idx_updates_period   ON updates(period_start);
     CREATE INDEX IF NOT EXISTS idx_costs_date       ON costs(date);
     CREATE INDEX IF NOT EXISTS idx_reports_week     ON reports(week_start, kind);
   `)
+  // Columns added after the first release: add them to existing databases
+  const cols = db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)
+  if (!cols.includes('company')) db.exec("ALTER TABLE tasks ADD COLUMN company TEXT NOT NULL DEFAULT ''")
+  if (!cols.includes('topic')) db.exec("ALTER TABLE tasks ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
   return db
 }
 

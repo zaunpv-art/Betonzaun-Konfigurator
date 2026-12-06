@@ -92,15 +92,141 @@
   code { background: #fff; border: 1px solid var(--line); padding: 1px 5px; border-radius: 6px; font-size: 12px; word-break: break-all; }
   .loading main { opacity: .55; }
   @media (max-width: 600px) { h1 { font-size: 32px; } }
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; }
+  .tabs a { text-decoration: none; color: var(--muted); font-weight: 700; padding: 6px 12px; border-radius: 999px; }
+  .tabs a.active { background: var(--ink); color: var(--yellow); }
+  .view[hidden] { display: none; }
+  /* Projects */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; border-radius: 999px; padding: 5px 14px; background: transparent; }
+  .seg button.on { background: var(--ink); color: var(--yellow); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .chip { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .chip b { font-weight: 800; }
+  .topic { margin: 26px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+  .topic h2 { margin: 0; }
+  .topic h2 span { background: linear-gradient(transparent 60%, var(--yellow) 60%); padding: 0 3px; }
+  /* Topic groups flow in two columns; cards stack inside their group */
+  #projectList { columns: 2 460px; column-gap: 18px; }
+  .tgroup { break-inside: avoid-column; margin-bottom: 22px; }
+  .tgroup .topic { margin-top: 0; }
+  .projects { display: grid; gap: 12px; }
+  .proj { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .proj.blocked { border-color: #f1c4c4; }
+  .proj .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .co { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; background: var(--ink); color: var(--yellow); }
+  .co.betonzaun { background: #e7e7e2; color: var(--ink); }
+  .co.beide { background: var(--yellow); color: var(--ink); }
+  .st { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--bg); color: var(--muted); }
+  .st.in_progress { background: #fff6c2; color: #6b5a00; }
+  .st.blocked { background: #fdecec; color: var(--bad); }
+  .st.done { background: #e3f3e7; color: var(--good); }
+  .proj h3 { font-size: 17px; font-weight: 800; letter-spacing: -.01em; margin: 0; }
+  .proj .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 12px 0 6px; }
+  .bar i { display: block; height: 100%; background: var(--yellow); border-radius: 999px; transition: width .3s; }
+  .proj.done .bar i { background: var(--good); }
+  .prog { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+  .prog b { color: var(--ink); }
+  .proj .toggle { margin-top: 10px; font-size: 12px; padding: 4px 10px; border-color: var(--line); }
+  .details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .desc { font-size: 13px; color: #333; white-space: pre-wrap; margin-bottom: 10px; }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; padding: 7px 0; border-bottom: 1px dashed var(--line); counter-increment: s; }
+  ol.steps li .chk { width: 20px; height: 20px; border-radius: 6px; border: 2px solid #c9c9c3; background: #fff; padding: 0; display: grid; place-items: center; font-size: 13px; font-weight: 900; line-height: 1; }
+  ol.steps li.done .chk { background: var(--good); border-color: var(--good); color: #fff; }
+  ol.steps li.in_progress .chk { border-color: var(--yellow-dark); background: #fff6c2; }
+  ol.steps li.blocked .chk { border-color: var(--bad); }
+  ol.steps li .tt { font-size: 14px; }
+  ol.steps li .tt::before { content: counter(s) ". "; color: var(--muted); font-weight: 700; }
+  ol.steps li.done .tt { color: var(--muted); text-decoration: line-through; }
+  ol.steps li .nt { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: pre-wrap; }
+  ol.steps li .ops { display: flex; gap: 2px; opacity: .25; transition: opacity .15s; }
+  ol.steps li:hover .ops, ol.steps li:focus-within .ops { opacity: 1; }
+  ol.steps li .ops button, ol.steps li .ops select { font-size: 11px; padding: 1px 6px; border-radius: 6px; border-color: var(--line); }
+  .addstep { display: flex; gap: 6px; margin-top: 8px; }
+  .addstep input { flex: 1; }
+  .sect { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 6px; }
+  .comment { background: var(--bg); border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; }
+  .comment .who { font-size: 12px; color: var(--muted); }
+  .comment .who b { color: var(--ink); }
+  .comment p { margin: 2px 0 0; white-space: pre-wrap; }
+  .comment.claude { border-left: 3px solid var(--yellow); }
+  .addcomment { display: flex; gap: 6px; }
+  .addcomment textarea { min-height: 38px; }
+  .projops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+  .projops button, .projops select { font-size: 12px; padding: 4px 10px; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+  /* New project dialog */
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(720px, 94vw); max-height: 92vh; }
+  dialog::backdrop { background: rgba(20,20,20,.55); }
+  dialog .dh { background: var(--ink); color: #fff; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
+  dialog .dh h2 { margin: 0; color: #fff; }
+  dialog .dh button { background: transparent; color: #fff; border-color: #444; }
+  dialog .db { padding: 18px 20px; display: grid; gap: 10px; }
+  dialog input, dialog select, dialog textarea { width: 100%; min-width: 0; }
+  dialog label { font-size: 12px; font-weight: 700; color: var(--muted); display: grid; gap: 4px; }
+  dialog .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .steprows { display: grid; gap: 6px; }
+  .steprow { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: start; }
+  .steprow .num { font-weight: 800; color: var(--muted); padding-top: 9px; text-align: right; }
+  .steprow .inputs { display: grid; gap: 3px; }
+  .steprow .inputs input.note { font-size: 12px; padding: 4px 8px; color: var(--muted); }
+  .steprow .ops { display: flex; gap: 2px; padding-top: 4px; }
+  .steprow .ops button { font-size: 11px; padding: 2px 6px; border-color: var(--line); }
+  .helpers { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .helpers select { width: auto; flex: 1 1 220px; }
+  .helpers .hint { flex-basis: 100%; }
+  .hint { font-size: 12px; color: var(--muted); }
+  dialog .df { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: var(--bg); }
 </style>
 </head>
 <body>
-<div class="topbar"><span class="badge">Intern</span>Wochenbericht · Shop, Werbung &amp; Aufgaben – <b>jeden Montag</b> per E-Mail</div>
+<div class="topbar"><span class="badge">Intern</span>Projekte, Aufgaben &amp; Wochenbericht · Wattstone &amp; Betonzaun – Bericht <b>jeden Montag</b> per E-Mail</div>
 <div class="nav"><div class="in">
   <img src="logo.png" alt="Wattstone" id="logo">
-  <span class="sub">Report-Tool</span>
+  <nav class="tabs">
+    <a href="#projekte" data-tab="projekte">Projekte</a>
+    <a href="#bericht" data-tab="bericht">Wochenbericht</a>
+  </nav>
 </div></div>
+
 <main>
+<!-- ═══════════════ Projekte ═══════════════ -->
+<section class="view" id="view-projekte">
+  <header>
+    <div>
+      <h1><span class="hl">Projekte</span> &amp; Aufgaben</h1>
+      <div class="range">Jedes Projekt in Schritte aufgeteilt – der Balken zeigt, wie weit es ist.</div>
+    </div>
+    <button class="primary" id="newProjectBtn">+ Neues Projekt</button>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" id="companyFilter">
+      <button data-co="" class="on">Alle</button>
+      <button data-co="wattstone">Wattstone</button>
+      <button data-co="betonzaun">Betonzaun</button>
+    </div>
+    <div class="row">
+      <input type="search" id="search" placeholder="Suchen …" style="min-width:200px">
+      <select id="statusFilter">
+        <option value="active">Aktive Projekte</option>
+        <option value="all">Alle inkl. erledigt</option>
+        <option value="done">Nur erledigt</option>
+        <option value="blocked">Nur blockiert</option>
+      </select>
+    </div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="errors" id="projErrors"></div>
+  <div id="projectList"></div>
+</section>
+
+<!-- ═══════════════ Wochenbericht ═══════════════ -->
+<section class="view" id="view-bericht" hidden>
   <header>
     <div>
       <div class="brand" id="brand">Wochenbericht</div>
@@ -117,7 +243,6 @@
   </header>
 
   <div class="errors" id="errors"></div>
-
   <section class="grid kpis" id="kpis"></section>
 
   <section class="grid two">
@@ -143,34 +268,14 @@
     </div>
   </section>
 
-  <section class="card" style="margin-bottom:12px" id="metricsCard" hidden>
+  <section class="card" style="margin-bottom:14px" id="metricsCard" hidden>
     <h2>Weitere Kennzahlen</h2>
     <div id="metrics"></div>
   </section>
 
-  <section class="card" style="margin-bottom:12px">
-    <div class="row" style="justify-content:space-between">
-      <h2>Aufgaben</h2>
-      <details style="flex:0 1 420px">
-        <summary>Neue Aufgabe</summary>
-        <form class="inline" id="taskForm">
-          <input name="title" placeholder="Titel" required>
-          <div class="row">
-            <input name="owner" placeholder="Wer?">
-            <input type="date" name="due_date" title="Fällig am">
-            <select name="status">
-              <option value="open">Offen</option>
-              <option value="in_progress">In Arbeit</option>
-              <option value="blocked">Blockiert</option>
-              <option value="done">Erledigt</option>
-            </select>
-          </div>
-          <textarea name="description" placeholder="Beschreibung (optional)"></textarea>
-          <div><button class="primary">Anlegen</button></div>
-        </form>
-      </details>
-    </div>
-    <div class="grid board" id="board"></div>
+  <section class="card" style="margin-bottom:14px">
+    <h2>Projekte in dieser Woche</h2>
+    <div id="weekTasks"></div>
   </section>
 
   <section class="card">
@@ -185,11 +290,41 @@
       </form>
     </details>
   </section>
+</section>
 
-  <div class="status-line" id="statusLine"></div>
+<div class="status-line" id="statusLine"></div>
 </main>
-<div class="toast" id="toast"></div>
 
+<!-- ═══════════════ Neues Projekt ═══════════════ -->
+<dialog id="projDialog">
+  <form method="dialog" id="projForm">
+    <div class="dh"><h2>Neues Projekt</h2><button type="button" id="dlgClose">✕</button></div>
+    <div class="db">
+      <label>Titel <input name="title" required placeholder="z. B. Betonzaun Produktkatalog 2027"></label>
+      <div class="grid3">
+        <label>Firma <select name="company" id="fCompany" required></select></label>
+        <label>Thema <select name="topic" id="fTopic"></select></label>
+        <label>Wer? <input name="owner" id="fOwner"></label>
+        <label>Fällig am <input type="date" name="due_date"></label>
+      </div>
+      <label>Beschreibung / Ziel <textarea name="description" placeholder="Worum geht es, was ist das Ergebnis?"></textarea></label>
+      <div class="sect" style="margin:6px 0 0">Schritte – in der Reihenfolge, in der sie erledigt werden</div>
+      <div class="helpers">
+        <button type="button" class="dark" id="claudeBtn">✨ Mit Claude aufteilen</button>
+        <select id="templatePick"><option value="">… oder Vorlage wählen</option></select>
+        <span class="hint" id="claudeHint"></span>
+      </div>
+      <div class="steprows" id="stepRows"></div>
+      <div><button type="button" id="addRow">+ Schritt</button></div>
+    </div>
+    <div class="df">
+      <button type="button" id="dlgCancel">Abbrechen</button>
+      <button class="primary" id="dlgSave">Projekt anlegen</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
 <script>
 'use strict'
 // Works at /, /embed and under a sub-path the intranet proxies (e.g. /report/)
@@ -201,6 +336,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let currency = 'EUR'
 const money = (n) => n == null ? '–' : new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(n)
 const num = (n, d = 0) => n == null ? '–' : new Intl.NumberFormat('de-DE', { maximumFractionDigits: d }).format(n)
+const dmy = (s) => s ? s.split('-').reverse().join('.') : ''
 const pct = (n, invert) => {
   if (n == null) return '<span class="muted">keine Vorwoche</span>'
   const cls = n === 0 ? '' : (n > 0) !== Boolean(invert) ? 'up' : 'down'
@@ -208,7 +344,8 @@ const pct = (n, invert) => {
 }
 const SRC = { api: ['live', 'api'], shopify: ['live', 'api'], claude: ['von Claude', 'claude'], manual: ['manuell', ''], web: ['manuell', ''] }
 const srcTag = (s) => { const [l, c] = SRC[s] || [s, '']; return `<span class="tag ${c}">${esc(l)}</span>` }
-const STATUS = { in_progress: 'In Arbeit', blocked: 'Blockiert', open: 'Offen', done: 'Diese Woche erledigt' }
+const STATUS_LABEL = { open: 'Geplant', in_progress: 'In Arbeit', blocked: 'Blockiert', done: 'Erledigt' }
+const STEP_LABEL = { open: 'Offen', in_progress: 'In Arbeit', blocked: 'Blockiert', done: 'Erledigt' }
 
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('show')
@@ -225,8 +362,294 @@ async function api(method, path, body) {
   if (!res.ok) throw new Error(json.error || `Fehler ${res.status}`)
   return json
 }
+const fail = (e) => alert(e.message)
 
-// ─── Week navigation ────────────────────────────────────────────────────────
+function author() {
+  let name = localStorage.getItem('reportAuthor')
+  if (!name) {
+    name = (prompt('Dein Name (für Kommentare):') || '').trim()
+    if (name) localStorage.setItem('reportAuthor', name)
+  }
+  return name
+}
+
+// ─── Tabs ───────────────────────────────────────────────────────────────────
+function showTab() {
+  const tab = location.hash === '#bericht' ? 'bericht' : 'projekte'
+  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab))
+  $('view-projekte').hidden = tab !== 'projekte'
+  $('view-bericht').hidden = tab !== 'bericht'
+  if (tab === 'bericht') loadReport(); else loadProjects()
+}
+window.addEventListener('hashchange', showTab)
+
+// ═══════════════ Projekte ═══════════════
+let catalog = { companies: [], topics: [], templates: [] }
+let tasks = []
+const open = new Set(JSON.parse(sessionStorage.getItem('openProjects') || '[]'))
+const filters = { company: localStorage.getItem('companyFilter') || '', status: 'active', q: '' }
+const saveOpen = () => sessionStorage.setItem('openProjects', JSON.stringify([...open]))
+
+async function loadProjects() {
+  try {
+    tasks = await api('GET', 'api/tasks?comments=true')
+    $('projErrors').style.display = 'none'
+    renderProjects()
+  } catch (e) { $('projErrors').style.display = 'block'; $('projErrors').textContent = e.message }
+}
+
+function visible(t) {
+  if (filters.company && t.company !== filters.company && t.company !== 'beide') return false
+  if (filters.status === 'active' && t.status === 'done') return false
+  if (filters.status === 'done' && t.status !== 'done') return false
+  if (filters.status === 'blocked' && t.status !== 'blocked') return false
+  if (filters.q) {
+    const hay = [t.title, t.description, t.owner, t.topic_label, ...t.subtasks.map((s) => s.title)].join(' ').toLowerCase()
+    if (!hay.includes(filters.q.toLowerCase())) return false
+  }
+  return true
+}
+
+function renderProjects() {
+  document.querySelectorAll('#companyFilter button').forEach((b) => b.classList.toggle('on', b.dataset.co === filters.company))
+  const scope = tasks.filter((t) => !filters.company || t.company === filters.company || t.company === 'beide')
+  const count = (s) => scope.filter((t) => t.status === s).length
+  const weekAgo = Date.now() - 7 * 864e5
+  const stepsWeek = scope.reduce((n, t) => n + t.subtasks.filter((s) => s.status === 'done' && s.done_at && Date.parse(s.done_at) > weekAgo).length, 0)
+  $('chips').innerHTML = `<span class="chip"><b>${count('in_progress')}</b> in Arbeit</span>
+    <span class="chip"><b>${count('blocked')}</b> blockiert</span>
+    <span class="chip"><b>${count('open')}</b> geplant</span>
+    <span class="chip"><b>${stepsWeek}</b> Schritte in den letzten 7 Tagen erledigt</span>`
+
+  const list = tasks.filter(visible)
+  if (!list.length) {
+    $('projectList').innerHTML = `<div class="empty card">${tasks.length ? 'Keine Projekte für diesen Filter.' : 'Noch keine Projekte. Leg eins an – oder sag Claude, woran du gerade arbeitest.'}</div>`
+    return
+  }
+  // Group by topic, in catalog order; unknown topics after, "ohne Thema" last
+  const order = catalog.topics.map((t) => t.id)
+  const groups = new Map()
+  for (const t of list) {
+    const key = t.topic || ''
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(t)
+  }
+  const keys = [...groups.keys()].sort((a, b) => {
+    const ia = a ? (order.indexOf(a) + 1 || 900) : 999, ib = b ? (order.indexOf(b) + 1 || 900) : 999
+    return ia - ib
+  })
+  $('projectList').innerHTML = keys.map((k) => {
+    const items = groups.get(k)
+    const label = items[0].topic_label || 'Ohne Thema'
+    return `<div class="tgroup"><div class="topic"><h2><span>${esc(label)}</span></h2><span class="muted">${items.length}</span></div>
+      <div class="projects">${items.map(projectCard).join('')}</div></div>`
+  }).join('')
+}
+
+function projectCard(t) {
+  const p = t.progress
+  const isOpen = open.has(t.id)
+  const meta = [t.owner, t.due_date && 'fällig ' + dmy(t.due_date), t.comment_count && `💬 ${t.comment_count}`].filter(Boolean).map(esc).join(' · ')
+  return `<article class="proj ${t.status}" data-task="${t.id}">
+    <div class="head">
+      ${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span>` : ''}
+      <span class="st ${t.status}">${STATUS_LABEL[t.status]}</span>
+    </div>
+    <h3>${esc(t.title)}</h3>
+    ${meta ? `<div class="meta">${meta}</div>` : ''}
+    <div class="bar" role="progressbar" aria-valuenow="${p.percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.percent}%"></i></div>
+    <div class="prog"><span><b>${p.percent} %</b> · ${p.done}/${p.total} Schritte</span>
+      <span>${t.status !== 'done' && p.next_step ? 'Als Nächstes: ' + esc(p.next_step) : ''}</span></div>
+    <button class="toggle" data-act="toggle">${isOpen ? 'Schließen ▲' : 'Schritte & Kommentare ▼'}</button>
+    ${isOpen ? projectDetails(t) : ''}
+  </article>`
+}
+
+function projectDetails(t) {
+  const steps = t.subtasks.map((s, i) => `<li class="${s.status}" data-step="${s.id}">
+      <button class="chk" data-act="check" title="${s.status === 'done' ? 'Wieder öffnen' : 'Erledigt'}" aria-label="Schritt ${i + 1} erledigt">${s.status === 'done' ? '✓' : ''}</button>
+      <div><div class="tt">${esc(s.title)}${s.status === 'in_progress' || s.status === 'blocked' ? ` <span class="st ${s.status}">${STEP_LABEL[s.status]}</span>` : ''}</div>
+        ${s.note ? `<div class="nt">${esc(s.note)}</div>` : ''}</div>
+      <div class="ops">
+        <select data-act="stepstatus" aria-label="Status">${Object.entries(STEP_LABEL).map(([v, l]) => `<option value="${v}" ${v === s.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button data-act="stepnote" title="Notiz">✎</button>
+        <button data-act="up" title="Nach oben" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button data-act="down" title="Nach unten" ${i === t.subtasks.length - 1 ? 'disabled' : ''}>↓</button>
+        <button data-act="delstep" title="Löschen">×</button>
+      </div>
+    </li>`).join('')
+  const comments = (t.comments || []).map((c) => {
+    const step = c.subtask_id && t.subtasks.find((s) => s.id === c.subtask_id)
+    return `<div class="comment ${c.source === 'claude' ? 'claude' : ''}">
+      <div class="who"><b>${esc(c.author || 'Unbekannt')}</b> · ${new Date(c.created_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}${step ? ` · zu „${esc(step.title)}“` : ''}
+        <button data-act="delcomment" data-id="${c.id}" style="font-size:10px;padding:0 6px;border-color:var(--line);margin-left:4px">×</button></div>
+      <p>${esc(c.body)}</p></div>`
+  }).join('')
+  return `<div class="details">
+    ${t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
+    <ol class="steps">${steps || '<li><span></span><span class="muted">Noch keine Schritte.</span><span></span></li>'}</ol>
+    <form class="addstep" data-act="addstep"><input name="title" placeholder="Schritt hinzufügen …" required><button>+</button></form>
+    <div class="sect">Kommentare</div>
+    ${comments || '<p class="muted" style="font-size:13px;margin:0 0 6px">Noch keine Kommentare.</p>'}
+    <form class="addcomment" data-act="addcomment"><textarea name="body" placeholder="Kommentar …" required></textarea><button class="dark">Senden</button></form>
+    <div class="projops">
+      <select data-act="taskstatus" aria-label="Projektstatus">${Object.entries(STATUS_LABEL).map(([v, l]) => `<option value="${v}" ${v === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <button data-act="edit">Bearbeiten</button>
+      <button data-act="deltask">Projekt löschen</button>
+    </div>
+  </div>`
+}
+
+const findTask = (id) => tasks.find((t) => t.id === Number(id))
+function replaceTask(updated) {
+  const i = tasks.findIndex((t) => t.id === updated.id)
+  if (i >= 0) tasks[i] = { ...tasks[i], ...updated }
+  renderProjects()
+}
+
+$('projectList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]'); if (!btn || btn.tagName === 'FORM' || btn.tagName === 'SELECT') return
+  const card = btn.closest('[data-task]'); const id = Number(card.dataset.task)
+  const stepId = btn.closest('[data-step]')?.dataset.step
+  const t = findTask(id)
+  try {
+    switch (btn.dataset.act) {
+      case 'toggle': open.has(id) ? open.delete(id) : open.add(id); saveOpen(); renderProjects(); return
+      case 'check': {
+        const s = t.subtasks.find((x) => x.id === Number(stepId))
+        return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { status: s.status === 'done' ? 'open' : 'done' }))
+      }
+      case 'stepnote': {
+        const s = t.subtasks.find((x) => x.id === Number(stepId))
+        const note = prompt('Notiz zum Schritt:', s.note); if (note === null) return
+        return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { note }))
+      }
+      case 'up': case 'down': return replaceTask(await api('PATCH', `api/subtasks/${stepId}`, { move: btn.dataset.act }))
+      case 'delstep': if (!confirm('Schritt löschen?')) return; return replaceTask(await api('DELETE', `api/subtasks/${stepId}`))
+      case 'delcomment': if (!confirm('Kommentar löschen?')) return; await api('DELETE', `api/comments/${btn.dataset.id}`); return loadProjects()
+      case 'edit': {
+        const title = prompt('Titel:', t.title); if (title === null) return
+        const description = prompt('Beschreibung:', t.description); if (description === null) return
+        return replaceTask(await api('PATCH', `api/tasks/${id}`, { title, description }))
+      }
+      case 'deltask': if (!confirm(`Projekt „${t.title}“ mit allen Schritten löschen?`)) return; await api('DELETE', `api/tasks/${id}`); return loadProjects()
+    }
+  } catch (err) { fail(err) }
+})
+
+$('projectList').addEventListener('change', async (e) => {
+  const sel = e.target.closest('select[data-act]'); if (!sel) return
+  const id = sel.closest('[data-task]').dataset.task
+  try {
+    if (sel.dataset.act === 'stepstatus') replaceTask(await api('PATCH', `api/subtasks/${sel.closest('[data-step]').dataset.step}`, { status: sel.value }))
+    if (sel.dataset.act === 'taskstatus') {
+      const note = sel.value === 'blocked' ? (prompt('Woran hängt es?') || '') : ''
+      replaceTask(await api('PATCH', `api/tasks/${id}`, { status: sel.value, note }))
+    }
+  } catch (err) { fail(err) }
+})
+
+$('projectList').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const form = e.target; const id = form.closest('[data-task]').dataset.task
+  try {
+    if (form.dataset.act === 'addstep') {
+      replaceTask(await api('POST', `api/tasks/${id}/subtasks`, { subtasks: [{ title: form.title.value }] }))
+    } else if (form.dataset.act === 'addcomment') {
+      await api('POST', `api/tasks/${id}/comments`, { body: form.body.value, author: author() })
+      await loadProjects()
+    }
+  } catch (err) { fail(err) }
+})
+$('projectList').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.matches('.addcomment textarea')) e.target.form.requestSubmit()
+})
+
+$('companyFilter').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  filters.company = b.dataset.co; localStorage.setItem('companyFilter', filters.company); renderProjects()
+})
+$('statusFilter').onchange = (e) => { filters.status = e.target.value; renderProjects() }
+$('search').oninput = (e) => { filters.q = e.target.value.trim(); renderProjects() }
+
+// ─── New project dialog ─────────────────────────────────────────────────────
+const dlg = $('projDialog')
+let claudeReady = false
+
+function stepRow(title = '', note = '') {
+  const row = document.createElement('div')
+  row.className = 'steprow'
+  row.innerHTML = `<span class="num"></span>
+    <div class="inputs"><input class="title" value="${esc(title)}" placeholder="Schritt">
+      <input class="note" value="${esc(note)}" placeholder="Notiz (optional)"></div>
+    <div class="ops"><button type="button" data-m="up">↑</button><button type="button" data-m="down">↓</button><button type="button" data-m="del">×</button></div>`
+  return row
+}
+function renumberRows() { [...$('stepRows').children].forEach((r, i) => { r.querySelector('.num').textContent = i + 1 + '.' }) }
+function setSteps(steps) {
+  $('stepRows').replaceChildren(...steps.map((s) => stepRow(s.title ?? s, s.note ?? '')))
+  if (!steps.length) $('stepRows').append(stepRow())
+  renumberRows()
+}
+$('stepRows').addEventListener('click', (e) => {
+  const m = e.target.dataset.m; if (!m) return
+  const row = e.target.closest('.steprow')
+  if (m === 'del') row.remove()
+  if (m === 'up' && row.previousElementSibling) row.previousElementSibling.before(row)
+  if (m === 'down' && row.nextElementSibling) row.nextElementSibling.after(row)
+  if (!$('stepRows').children.length) $('stepRows').append(stepRow())
+  renumberRows()
+})
+$('addRow').onclick = () => { $('stepRows').append(stepRow()); renumberRows(); $('stepRows').lastElementChild.querySelector('input').focus() }
+
+$('templatePick').onchange = (e) => {
+  const tpl = catalog.templates.find((t) => t.id === e.target.value); if (!tpl) return
+  const hasSteps = [...$('stepRows').querySelectorAll('input.title')].some((i) => i.value.trim())
+  if (hasSteps && !confirm('Vorhandene Schritte durch die Vorlage ersetzen?')) { e.target.value = ''; return }
+  setSteps(tpl.steps)
+  if (!$('fTopic').value) $('fTopic').value = tpl.topic
+  e.target.value = ''
+}
+
+$('claudeBtn').onclick = async () => {
+  const f = $('projForm')
+  if (!f.title.value.trim()) { f.title.focus(); return toast('Erst einen Titel eingeben') }
+  const btn = $('claudeBtn'); btn.disabled = true; btn.textContent = '✨ Claude plant …'
+  try {
+    const plan = await api('POST', 'api/breakdown', { title: f.title.value, description: f.description.value, company: f.company.value })
+    setSteps(plan.subtasks)
+    if (plan.topic && !f.topic.value) f.topic.value = plan.topic
+    toast(`${plan.subtasks.length} Schritte vorgeschlagen – anpassen und speichern`)
+  } catch (e) { fail(e) }
+  finally { btn.disabled = !claudeReady; btn.textContent = '✨ Mit Claude aufteilen' }
+}
+
+$('newProjectBtn').onclick = () => {
+  $('projForm').reset()
+  if (filters.company) $('fCompany').value = filters.company
+  $('fOwner').value = localStorage.getItem('reportAuthor') || ''
+  setSteps([])
+  dlg.showModal()
+  $('projForm').title.focus()
+}
+$('dlgClose').onclick = $('dlgCancel').onclick = () => dlg.close()
+
+$('projForm').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const f = e.target
+  const subtasks = [...$('stepRows').children]
+    .map((r) => ({ title: r.querySelector('.title').value.trim(), note: r.querySelector('.note').value.trim() }))
+    .filter((s) => s.title)
+  const body = Object.fromEntries(new FormData(f))
+  for (const k in body) if (body[k] === '') delete body[k]
+  try {
+    const task = await api('POST', 'api/tasks', { ...body, subtasks })
+    dlg.close(); open.add(task.id); saveOpen()
+    toast('Projekt angelegt'); loadProjects()
+  } catch (err) { fail(err) }
+})
+
+// ═══════════════ Wochenbericht ═══════════════
 function iso(d) { return d.toISOString().slice(0, 10) }
 function shift(dateStr, days) { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return iso(d) }
 let week = new URLSearchParams(location.search).get('week') || shift(iso(new Date()), -7)
@@ -234,7 +657,7 @@ let week = new URLSearchParams(location.search).get('week') || shift(iso(new Dat
 function go(w) {
   week = w
   const u = new URL(location.href); u.searchParams.set('week', w); history.replaceState(null, '', u)
-  load()
+  loadReport()
 }
 $('prev').onclick = () => go(shift(week, -7))
 $('next').onclick = () => go(shift(week, 7))
@@ -246,11 +669,10 @@ $('sendBtn').onclick = async () => {
   if (!confirm(`Bericht für ${$('title').textContent} jetzt an ${to} senden?`)) return
   $('sendBtn').disabled = true
   try { const r = await api('POST', 'api/report/send', { week }); toast(`Gesendet an ${r.recipients.join(', ')}`) }
-  catch (e) { alert(e.message) }
+  catch (e) { fail(e) }
   finally { $('sendBtn').disabled = false }
 }
 
-// ─── Rendering ──────────────────────────────────────────────────────────────
 function kpi(label, value, sub, hero) {
   return `<div class="card kpi${hero ? ' hero' : ''}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`
 }
@@ -258,7 +680,6 @@ function kpi(label, value, sub, hero) {
 function render(r) {
   currency = r.currency || 'EUR'
   $('brand').textContent = `${r.company} · Wochenbericht`
-  $('logo').alt = r.company
   const [kw, yr] = r.week.label.split(' / ')
   $('title').innerHTML = `<span class="hl">${esc(kw)}</span> / ${esc(yr ?? '')}`
   $('range').textContent = r.week.range
@@ -289,7 +710,7 @@ function render(r) {
 
   const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.spend)}</td></tr>`)
     .concat(r.spend.costs.map((c) => `<tr><td>${esc(c.category)} ${c.note ? `<span class="muted">${esc(c.note)}</span>` : ''} ${srcTag(c.source)}
-      <button class="link" data-del-cost="${c.id}" title="Löschen" style="padding:0 6px;font-size:11px">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
+      <button data-del-cost="${c.id}" title="Löschen">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
   $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Posten</th><th class="n">Klicks</th><th class="n">Conv.</th><th class="n">Kosten</th></tr></thead>
       <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Summe</td><td class="n">${money(r.spend.total)}</td></tr></tfoot></table>`
     : '<p class="muted">Noch keine Ausgaben für diese Woche.</p>'
@@ -298,58 +719,26 @@ function render(r) {
   $('metricsCard').hidden = !metrics.length
   $('metrics').innerHTML = `<table>${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(typeof v === 'number' ? num(v, 2) : v)}</td></tr>`).join('')}</table>`
 
-  $('board').innerHTML = Object.entries(STATUS).map(([key, label]) => `<div class="col">
-      <h3>${label}<span class="count">${r.tasks[key].length}</span></h3>
-      ${r.tasks[key].map(taskCard).join('') || '<p class="muted" style="font-size:12px">–</p>'}
-    </div>`).join('')
+  const wt = [...r.tasks.done, ...r.tasks.in_progress, ...r.tasks.blocked]
+  $('weekTasks').innerHTML = wt.length ? `<table>${wt.map((t) => `<tr>
+      <td>${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span> ` : ''}<b>${esc(t.title)}</b>
+        ${t.steps_done_this_week.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_this_week.map(esc).join(', ')}</div>` : ''}</td>
+      <td style="width:34%"><div class="bar" style="margin:6px 0 2px"><i style="width:${t.progress.percent}%"></i></div>
+        <div class="muted" style="font-size:12px">${t.progress.percent} % · ${STATUS_LABEL[t.status]}</div></td></tr>`).join('')}</table>`
+    : '<p class="muted">Keine laufenden Projekte.</p>'
 
   $('updates').innerHTML = r.updates.length ? r.updates.map((u) => `<div class="update ${u.source === 'claude' ? 'claude' : ''}">
       <div class="t">${esc(u.title)} ${srcTag(u.source)}</div>
       ${u.body ? `<div class="b">${esc(u.body)}</div>` : ''}
-      <div class="meta">${new Date(u.created_at).toLocaleString('de-DE')} · <button data-del-update="${u.id}" style="padding:0 6px;font-size:11px">Löschen</button></div>
+      <div class="meta">${new Date(u.created_at).toLocaleString('de-DE')} · <button data-del-update="${u.id}">Löschen</button></div>
     </div>`).join('') : '<p class="muted">Keine Updates in dieser Woche.</p>'
 }
 
-function taskCard(t) {
-  const opts = ['open', 'in_progress', 'blocked', 'done'].map((s) =>
-    `<option value="${s}" ${s === t.status ? 'selected' : ''}>${{ open: 'Offen', in_progress: 'In Arbeit', blocked: 'Blockiert', done: 'Erledigt' }[s]}</option>`).join('')
-  return `<div class="task" data-task="${t.id}">
-    <div class="t">${esc(t.title)}</div>
-    <div class="meta">${[t.owner, t.due_date && 'fällig ' + t.due_date.split('-').reverse().join('.')].filter(Boolean).map(esc).join(' · ')}</div>
-    ${t.last_note ? `<div class="note">${esc(t.last_note)}</div>` : ''}
-    <div class="actions">
-      <select data-status>${opts}</select>
-      <button data-note>Notiz</button>
-      <button data-delete title="Löschen">×</button>
-    </div>
-  </div>`
-}
-
-// ─── Interactions ───────────────────────────────────────────────────────────
-$('board').addEventListener('change', async (e) => {
-  if (!e.target.matches('[data-status]')) return
-  const id = e.target.closest('[data-task]').dataset.task
-  try { await api('PATCH', `api/tasks/${id}`, { status: e.target.value }); toast('Status gespeichert'); load() }
-  catch (err) { alert(err.message) }
-})
-$('board').addEventListener('click', async (e) => {
-  const card = e.target.closest('[data-task]'); if (!card) return
-  const id = card.dataset.task
-  try {
-    if (e.target.matches('[data-note]')) {
-      const note = prompt('Fortschritt / Notiz:'); if (!note) return
-      await api('PATCH', `api/tasks/${id}`, { note }); toast('Notiz gespeichert'); load()
-    } else if (e.target.matches('[data-delete]')) {
-      if (!confirm('Aufgabe löschen?')) return
-      await api('DELETE', `api/tasks/${id}`); load()
-    }
-  } catch (err) { alert(err.message) }
-})
-document.addEventListener('click', async (e) => {
+$('view-bericht').addEventListener('click', async (e) => {
   const cost = e.target.dataset?.delCost, upd = e.target.dataset?.delUpdate
   if (!cost && !upd) return
   if (!confirm('Eintrag löschen?')) return
-  try { await api('DELETE', cost ? `api/costs/${cost}` : `api/updates/${upd}`); load() } catch (err) { alert(err.message) }
+  try { await api('DELETE', cost ? `api/costs/${cost}` : `api/updates/${upd}`); loadReport() } catch (err) { fail(err) }
 })
 
 function formHandler(id, path, transform) {
@@ -357,30 +746,38 @@ function formHandler(id, path, transform) {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.target))
     for (const k in data) if (data[k] === '') delete data[k]
-    try { await api('POST', path, transform ? transform(data) : data); e.target.reset(); toast('Gespeichert'); load() }
-    catch (err) { alert(err.message) }
+    try { await api('POST', path, transform ? transform(data) : data); e.target.reset(); toast('Gespeichert'); loadReport() }
+    catch (err) { fail(err) }
   })
 }
-formHandler('taskForm', 'api/tasks')
 formHandler('costForm', 'api/costs', (d) => ({ ...d, amount: Number(d.amount) }))
 formHandler('updateForm', 'api/updates', (d) => ({ ...d, period_start: week }))
 
-async function load() {
+async function loadReport() {
   document.body.classList.add('loading')
   try { render(await api('GET', `api/report?week=${week}`)) }
   catch (e) { $('errors').style.display = 'block'; $('errors').textContent = e.message }
   finally { document.body.classList.remove('loading') }
 }
 
-api('GET', 'api/status').then((s) => {
+// ─── Start ──────────────────────────────────────────────────────────────────
+Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s]) => {
+  catalog = cat
+  $('fCompany').innerHTML = cat.companies.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')
+  $('fTopic').innerHTML = '<option value="">– Thema wählen –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
+  $('templatePick').innerHTML += cat.templates.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
+  claudeReady = s.breakdown
+  $('claudeBtn').disabled = !claudeReady
+  $('claudeHint').textContent = claudeReady ? '' : 'Claude-Button: ANTHROPIC_API_KEY einrichten. Über den Claude-Connector teilt Claude Aufgaben auch so auf.'
   const days = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
   $('statusLine').innerHTML = (s.smtp && s.recipients.length
     ? `Automatischer Versand: jeden ${days[s.schedule.weekday]} um ${s.schedule.hour}:00 an ${esc(s.recipients.join(', '))}. `
     : 'Automatischer Versand nicht eingerichtet (SMTP / Empfänger fehlen). ') +
     `Claude-Connector: <code>${esc(s.mcpUrl)}</code>`
+  if (!$('view-projekte').hidden) renderProjects()
 }).catch(() => {})
 
-load()
+showTab()
 </script>
 </body>
 </html>

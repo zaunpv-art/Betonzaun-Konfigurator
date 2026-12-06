@@ -9,6 +9,7 @@ import { shopifyConfigured, fetchShopifySales } from './sources/shopify.js'
 import { googleAdsConfigured, fetchGoogleAds } from './sources/googleAds.js'
 import { metaConfigured, fetchMetaAds } from './sources/meta.js'
 import { channelLabel } from './channels.js'
+import { COMPANIES, TOPICS, TEMPLATES, companyLabel, topicLabel } from './catalog.js'
 
 export { CHANNELS } from './channels.js'
 
@@ -18,43 +19,143 @@ const need = (cond, msg) => { if (!cond) throw new InputError(msg) }
 const str = (v, max = 5000) => (v == null ? '' : String(v).slice(0, max).trim())
 
 
-// ─── Tasks ────────────────────────────────────────────────────────────────
+// ─── Tasks (projects), their steps and comments ─────────────────────────────
 
-const parseTask = (t) => t && { ...t }
+const statusOk = (s) => need(TASK_STATUSES.includes(s), `status must be one of ${TASK_STATUSES.join(', ')}`)
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
-export function listTasks({ status, owner, includeDone = true } = {}) {
+function progressOf(task, subtasks) {
+  const total = subtasks.length
+  const done = subtasks.filter((s) => s.status === 'done').length
+  const percent = total ? Math.round((done / total) * 100) : task.status === 'done' ? 100 : 0
+  const next = subtasks.find((s) => s.status === 'in_progress') ?? subtasks.find((s) => s.status !== 'done')
+  return { done, total, percent, next_step: next?.title ?? null }
+}
+
+/** A task with its steps, progress and (optionally) comments and history */
+function decorate(task, { full = false } = {}) {
+  const db = getDb()
+  const subtasks = db.prepare('SELECT * FROM subtasks WHERE task_id = ? ORDER BY position, id').all(task.id)
+  const lastNote = db.prepare("SELECT note FROM task_events WHERE task_id = ? AND note != '' ORDER BY id DESC LIMIT 1").get(task.id)
+  const out = {
+    ...task,
+    company_label: companyLabel(task.company),
+    topic_label: topicLabel(task.topic),
+    subtasks,
+    progress: progressOf(task, subtasks),
+    last_note: lastNote?.note ?? '',
+    comment_count: db.prepare('SELECT COUNT(*) AS n FROM comments WHERE task_id = ?').get(task.id).n,
+  }
+  if (full) {
+    out.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY id').all(task.id)
+    out.events = db.prepare('SELECT * FROM task_events WHERE task_id = ? ORDER BY id DESC LIMIT 50').all(task.id)
+  }
+  return out
+}
+
+export function listTasks({ status, owner, company, topic, includeDone = true, withComments = false } = {}) {
   const where = []
   const args = []
-  if (status) { need(TASK_STATUSES.includes(status), `status must be one of ${TASK_STATUSES.join(', ')}`); where.push('status = ?'); args.push(status) }
+  if (status) { statusOk(status); where.push('status = ?'); args.push(status) }
   if (owner) { where.push('owner = ?'); args.push(owner) }
+  if (company) { where.push('(company = ? OR company = ?)'); args.push(company, 'beide') }
+  if (topic) { where.push('topic = ?'); args.push(topic) }
   if (!includeDone && !status) where.push("status != 'done'")
   const sql = `SELECT * FROM tasks ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
                ORDER BY CASE status WHEN 'in_progress' THEN 0 WHEN 'blocked' THEN 1 WHEN 'open' THEN 2 ELSE 3 END,
                         updated_at DESC`
-  return getDb().prepare(sql).all(...args).map(parseTask)
+  return getDb().prepare(sql).all(...args).map((t) => decorate(t, { full: withComments }))
 }
 
 export function getTask(id) {
   const task = getDb().prepare('SELECT * FROM tasks WHERE id = ?').get(Number(id))
   need(task, `Task ${id} not found`)
-  task.events = getDb().prepare('SELECT * FROM task_events WHERE task_id = ? ORDER BY id DESC LIMIT 50').all(task.id)
-  return task
+  return decorate(task, { full: true })
+}
+
+function logEvent(taskId, status, note, source) {
+  getDb().prepare('INSERT INTO task_events (task_id, status, note, source) VALUES (?, ?, ?, ?)')
+    .run(taskId, status, note, source)
+}
+
+const stepTitle = (s) => str(typeof s === 'string' ? s : s?.title, 300)
+
+function insertSubtasks(taskId, steps, source, { at } = {}) {
+  need(Array.isArray(steps), 'subtasks must be a list')
+  const db = getDb()
+  const titles = steps.map(stepTitle)
+  need(titles.every(Boolean), 'every subtask needs a title')
+  let pos
+  if (at === undefined) {
+    pos = (db.prepare('SELECT MAX(position) AS m FROM subtasks WHERE task_id = ?').get(taskId).m ?? -1) + 1
+  } else {
+    // Insert before position `at` (0-based): shift the later steps down
+    pos = Math.max(0, Number(at))
+    db.prepare('UPDATE subtasks SET position = position + ? WHERE task_id = ? AND position >= ?').run(titles.length, taskId, pos)
+  }
+  const ins = db.prepare(`INSERT INTO subtasks (task_id, position, title, status, note, done_at)
+                          VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'done' THEN ${NOW} END)`)
+  steps.forEach((s, i) => {
+    const status = (typeof s === 'object' && s?.status) || 'open'
+    statusOk(status)
+    ins.run(taskId, pos + i, titles[i], status, str(typeof s === 'object' ? s?.note : '', 2000), status)
+  })
+  renumber(taskId)
+  if (source) logEvent(taskId, null, `${titles.length} Schritt(e) hinzugefügt`, source)
+}
+
+function renumber(taskId) {
+  const db = getDb()
+  const rows = db.prepare('SELECT id FROM subtasks WHERE task_id = ? ORDER BY position, id').all(taskId)
+  const upd = db.prepare('UPDATE subtasks SET position = ? WHERE id = ?')
+  rows.forEach((r, i) => upd.run(i, r.id))
+}
+
+/**
+ * Task status follows its steps: all steps done → done; work on a step
+ * starts an open task; reopening a step of a done task puts it back in work.
+ * "blocked" is only ever set by hand.
+ */
+function syncStatus(taskId, source) {
+  const task = getDb().prepare('SELECT * FROM tasks WHERE id = ?').get(taskId)
+  const steps = getDb().prepare('SELECT status FROM subtasks WHERE task_id = ?').all(taskId)
+  if (!steps.length) return
+  const allDone = steps.every((s) => s.status === 'done')
+  const started = steps.some((s) => s.status !== 'open')
+  let next = task.status
+  if (allDone) next = 'done'
+  else if (task.status === 'done') next = 'in_progress'
+  else if (task.status === 'open' && started) next = 'in_progress'
+  if (next === task.status) return
+  getDb().prepare(`UPDATE tasks SET status = ?, updated_at = ${NOW}, done_at = ${next === 'done' ? NOW : 'NULL'} WHERE id = ?`)
+    .run(next, taskId)
+  logEvent(taskId, next, next === 'done' ? 'Alle Schritte erledigt' : '', source)
+}
+
+function checkCompanyTopic(input) {
+  if (input.company) need(COMPANIES[input.company], `company must be one of ${Object.keys(COMPANIES).join(', ')}`)
+  if (input.topic) need(str(input.topic, 50), 'topic must not be empty')
 }
 
 export function createTask(input, source = 'web') {
   const title = str(input.title, 300)
   need(title, 'title is required')
   const status = input.status || 'open'
-  need(TASK_STATUSES.includes(status), `status must be one of ${TASK_STATUSES.join(', ')}`)
+  statusOk(status)
   if (input.due_date) need(isDateStr(input.due_date), 'due_date must be YYYY-MM-DD')
+  checkCompanyTopic(input)
   const db = getDb()
-  const { lastInsertRowid } = db.prepare(
-    `INSERT INTO tasks (title, description, status, owner, due_date, done_at)
-     VALUES (?, ?, ?, ?, ?, CASE WHEN ? = 'done' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') END)`,
-  ).run(title, str(input.description), status, str(input.owner, 100), input.due_date || null, status)
-  db.prepare('INSERT INTO task_events (task_id, status, note, source) VALUES (?, ?, ?, ?)')
-    .run(lastInsertRowid, status, str(input.note), source)
-  return getTask(lastInsertRowid)
+  const { lastInsertRowid: id } = db.prepare(
+    `INSERT INTO tasks (title, description, status, owner, due_date, company, topic, done_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'done' THEN ${NOW} END)`,
+  ).run(title, str(input.description), status, str(input.owner, 100), input.due_date || null,
+    input.company || '', str(input.topic, 50), status)
+  logEvent(id, status, str(input.note), source)
+  if (input.subtasks?.length) {
+    insertSubtasks(id, input.subtasks, null)
+    syncStatus(id, source)
+  }
+  return getTask(id)
 }
 
 export function updateTask(id, input, source = 'web') {
@@ -63,25 +164,20 @@ export function updateTask(id, input, source = 'web') {
   if (input.title !== undefined) { fields.title = str(input.title, 300); need(fields.title, 'title must not be empty') }
   if (input.description !== undefined) fields.description = str(input.description)
   if (input.owner !== undefined) fields.owner = str(input.owner, 100)
+  if (input.company !== undefined) { checkCompanyTopic({ company: input.company }); fields.company = input.company || '' }
+  if (input.topic !== undefined) fields.topic = str(input.topic, 50)
   if (input.due_date !== undefined) {
     need(input.due_date === null || input.due_date === '' || isDateStr(input.due_date), 'due_date must be YYYY-MM-DD')
     fields.due_date = input.due_date || null
   }
   const statusChanged = input.status !== undefined && input.status !== task.status
-  if (input.status !== undefined) {
-    need(TASK_STATUSES.includes(input.status), `status must be one of ${TASK_STATUSES.join(', ')}`)
-    fields.status = input.status
-  }
-  const db = getDb()
+  if (input.status !== undefined) { statusOk(input.status); fields.status = input.status }
   const sets = Object.keys(fields).map((k) => `${k} = ?`)
-  sets.push("updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')")
-  if (statusChanged) sets.push(input.status === 'done' ? "done_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')" : 'done_at = NULL')
-  db.prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...Object.values(fields), task.id)
+  sets.push(`updated_at = ${NOW}`)
+  if (statusChanged) sets.push(input.status === 'done' ? `done_at = ${NOW}` : 'done_at = NULL')
+  getDb().prepare(`UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`).run(...Object.values(fields), task.id)
   const note = str(input.note)
-  if (statusChanged || note) {
-    db.prepare('INSERT INTO task_events (task_id, status, note, source) VALUES (?, ?, ?, ?)')
-      .run(task.id, statusChanged ? input.status : null, note, source)
-  }
+  if (statusChanged || note) logEvent(task.id, statusChanged ? input.status : null, note, source)
   return getTask(task.id)
 }
 
@@ -89,6 +185,100 @@ export function deleteTask(id) {
   getTask(id)
   getDb().prepare('DELETE FROM tasks WHERE id = ?').run(Number(id))
   return { deleted: Number(id) }
+}
+
+/** Add steps to a task; `position` (0-based) inserts them before that step */
+export function addSubtasks(taskId, steps, { position, source = 'web' } = {}) {
+  getTask(taskId)
+  insertSubtasks(Number(taskId), steps, source, { at: position })
+  syncStatus(Number(taskId), source)
+  touchTask(taskId)
+  return getTask(taskId)
+}
+
+function getSubtask(id) {
+  const st = getDb().prepare('SELECT * FROM subtasks WHERE id = ?').get(Number(id))
+  need(st, `Subtask ${id} not found`)
+  return st
+}
+
+const touchTask = (taskId) => getDb().prepare(`UPDATE tasks SET updated_at = ${NOW} WHERE id = ?`).run(Number(taskId))
+
+/** Change a step: title, status, note, or move it (move: 'up' | 'down' | position) */
+export function updateSubtask(id, input, source = 'web') {
+  const st = getSubtask(id)
+  const db = getDb()
+  const fields = {}
+  if (input.title !== undefined) { fields.title = str(input.title, 300); need(fields.title, 'title must not be empty') }
+  if (input.note !== undefined) fields.note = str(input.note, 2000)
+  const statusChanged = input.status !== undefined && input.status !== st.status
+  if (input.status !== undefined) { statusOk(input.status); fields.status = input.status }
+  const sets = Object.keys(fields).map((k) => `${k} = ?`)
+  sets.push(`updated_at = ${NOW}`)
+  if (statusChanged) sets.push(input.status === 'done' ? `done_at = ${NOW}` : 'done_at = NULL')
+  db.prepare(`UPDATE subtasks SET ${sets.join(', ')} WHERE id = ?`).run(...Object.values(fields), st.id)
+
+  if (input.move !== undefined || input.position !== undefined) {
+    const order = db.prepare('SELECT id FROM subtasks WHERE task_id = ? ORDER BY position, id').all(st.task_id).map((r) => r.id)
+    const from = order.indexOf(st.id)
+    let to = input.move === 'up' ? from - 1 : input.move === 'down' ? from + 1 : Number(input.position)
+    need(Number.isInteger(to), 'position must be a number')
+    to = Math.max(0, Math.min(order.length - 1, to))
+    order.splice(from, 1)
+    order.splice(to, 0, st.id)
+    const upd = db.prepare('UPDATE subtasks SET position = ? WHERE id = ?')
+    order.forEach((sid, i) => upd.run(i, sid))
+  }
+  if (statusChanged) {
+    const label = { done: 'erledigt', in_progress: 'begonnen', blocked: 'blockiert', open: 'wieder offen' }[input.status]
+    logEvent(st.task_id, null, `Schritt „${fields.title ?? st.title}“ ${label}${fields.note ? ': ' + fields.note : ''}`, source)
+    syncStatus(st.task_id, source)
+  }
+  touchTask(st.task_id)
+  return getTask(st.task_id)
+}
+
+export function deleteSubtask(id, source = 'web') {
+  const st = getSubtask(id)
+  getDb().prepare('DELETE FROM subtasks WHERE id = ?').run(st.id)
+  renumber(st.task_id)
+  syncStatus(st.task_id, source)
+  touchTask(st.task_id)
+  return getTask(st.task_id)
+}
+
+export function addComment(taskId, input, source = 'web') {
+  const task = getTask(taskId)
+  const body = str(input.body, 5000)
+  need(body, 'body is required')
+  let subtaskId = null
+  if (input.subtask_id) {
+    const st = getSubtask(input.subtask_id)
+    need(st.task_id === task.id, 'subtask belongs to another task')
+    subtaskId = st.id
+  }
+  const author = str(input.author, 100) || (source === 'claude' ? 'Claude' : '')
+  const { lastInsertRowid } = getDb().prepare(
+    'INSERT INTO comments (task_id, subtask_id, author, body, source) VALUES (?, ?, ?, ?, ?)',
+  ).run(task.id, subtaskId, author, body, source)
+  touchTask(task.id)
+  return getDb().prepare('SELECT * FROM comments WHERE id = ?').get(lastInsertRowid)
+}
+
+export function deleteComment(id) {
+  const r = getDb().prepare('DELETE FROM comments WHERE id = ?').run(Number(id))
+  need(r.changes, `Comment ${id} not found`)
+  return { deleted: Number(id) }
+}
+
+/** Companies, topics and templates for forms and for Claude */
+export function catalog() {
+  return {
+    companies: Object.entries(COMPANIES).map(([id, c]) => ({ id, label: c.label })),
+    topics: Object.entries(TOPICS).map(([id, label]) => ({ id, label })),
+    templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: t.label, topic: t.topic, steps: t.steps })),
+    statuses: TASK_STATUSES,
+  }
 }
 
 // ─── Updates (reports and notes from Claude or people) ──────────────────────
@@ -230,17 +420,17 @@ async function channelsForWeek(start, updates, errors) {
 }
 
 function tasksForWeek(start, end) {
-  const inWeek = (iso) => iso && localDate(new Date(iso)) >= start && localDate(new Date(iso)) <= end
-  const all = listTasks()
-  const lastNote = getDb().prepare(
-    "SELECT note FROM task_events WHERE task_id = ? AND note != '' ORDER BY id DESC LIMIT 1",
-  )
-  const withNote = (t) => ({ ...t, last_note: lastNote.get(t.id)?.note ?? '' })
+  const inWeek = (iso) => Boolean(iso) && localDate(new Date(iso)) >= start && localDate(new Date(iso)) <= end
+  const all = listTasks().map((t) => ({
+    ...t,
+    steps_done_this_week: t.subtasks.filter((st) => st.status === 'done' && inWeek(st.done_at)).map((st) => st.title),
+  }))
   return {
-    done: all.filter((t) => t.status === 'done' && inWeek(t.done_at)).map(withNote),
-    in_progress: all.filter((t) => t.status === 'in_progress').map(withNote),
-    blocked: all.filter((t) => t.status === 'blocked').map(withNote),
-    open: all.filter((t) => t.status === 'open').map(withNote),
+    done: all.filter((t) => t.status === 'done' && inWeek(t.done_at)),
+    in_progress: all.filter((t) => t.status === 'in_progress'),
+    blocked: all.filter((t) => t.status === 'blocked'),
+    open: all.filter((t) => t.status === 'open'),
+    steps_done: all.reduce((n, t) => n + t.steps_done_this_week.length, 0),
   }
 }
 
@@ -294,7 +484,7 @@ export async function buildReport(week) {
     },
     kpis: {
       roas: cur.sales ? ratio(revenue, cur.adSpend) : null,
-      cost_per_order: cur.sales ? ratio(cur.adSpend, orders) : null,
+      cost_per_order: cur.sales && cur.adSpend > 0 ? ratio(cur.adSpend, orders) : null,
       clicks: cur.channels.reduce((s, c) => s + (c.clicks || 0), 0),
       ad_conversions: cur.channels.reduce((s, c) => s + (c.conversions || 0), 0),
     },

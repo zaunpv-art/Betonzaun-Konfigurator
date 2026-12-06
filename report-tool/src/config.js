@@ -48,6 +48,9 @@ export const config = {
     from:   env('SMTP_FROM', env('SMTP_USER')),
   },
 
+  // Claude for "Mit Claude aufteilen" (the SDK reads ANTHROPIC_API_KEY itself)
+  claudeModel: env('CLAUDE_MODEL', 'claude-opus-5-5'),
+
   // Data sources
   shopify: {
     domain:     env('SHOPIFY_STORE_DOMAIN'),        // e.g. betonzaun.myshopify.com

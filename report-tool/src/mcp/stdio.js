@@ -27,9 +27,15 @@ const qs = (o) => {
 }
 
 const remote = {
-  listTasks: ({ status, owner, includeDone }) => call('GET', `/api/tasks${qs({ status, owner, include_done: includeDone })}`),
+  listTasks: ({ status, owner, company, topic, includeDone }) =>
+    call('GET', `/api/tasks${qs({ status, owner, company, topic, include_done: includeDone })}`),
+  getTask: (id) => call('GET', `/api/tasks/${id}`),
   createTask: (input) => call('POST', '/api/tasks', input),
   updateTask: (id, input) => call('PATCH', `/api/tasks/${id}`, input),
+  addSubtasks: (id, subtasks, { position } = {}) => call('POST', `/api/tasks/${id}/subtasks`, { subtasks, position }),
+  updateSubtask: (id, input) => call('PATCH', `/api/subtasks/${id}`, input),
+  deleteSubtask: (id) => call('DELETE', `/api/subtasks/${id}`),
+  addComment: (id, input) => call('POST', `/api/tasks/${id}/comments`, input),
   addUpdate: (input) => call('POST', '/api/updates', input),
   addCost: (input) => call('POST', '/api/costs', input),
   buildReport: (week) => call('GET', `/api/report${qs({ week })}`),

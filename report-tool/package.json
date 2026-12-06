@@ -11,10 +11,12 @@
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
     "send-weekly": "node --disable-warning=ExperimentalWarning src/cli.js send",
     "preview": "node --disable-warning=ExperimentalWarning src/cli.js preview",
+    "import-history": "node --disable-warning=ExperimentalWarning src/cli.js import-history",
     "mcp": "node --disable-warning=ExperimentalWarning src/mcp/stdio.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "nodemailer": "^10.6.3",
     "zod": "^4.6.7"

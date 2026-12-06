@@ -20,6 +20,7 @@ import { renderHtml, sendReport } from './email.js'
 import { startScheduler } from './scheduler.js'
 import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
+import { breakdownAvailable, breakdownTask } from './breakdown.js'
 
 const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url), 'utf8')
 // Public: the logo has to load without a login (e-mail clients, login prompt)
@@ -88,7 +89,8 @@ async function handleMcp(req, res, body) {
   await transport.handleRequest(req, res, body)
 }
 
-const ID = /^\/api\/(tasks|updates|costs)\/(\d+)$/
+const ID = /^\/api\/(tasks|updates|costs|subtasks|comments)\/(\d+)$/
+const SUB = /^\/api\/tasks\/(\d+)\/(subtasks|comments)$/
 
 async function route(req, res) {
   const url = new URL(req.url, 'http://x')
@@ -132,12 +134,21 @@ async function route(req, res) {
   if (m === 'GET' && p === '/api/status') {
     return send(res, 200, {
       recipients: config.recipients, schedule: config.schedule, timeZone: config.timeZone,
-      smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`,
+      smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`, breakdown: breakdownAvailable(),
     })
+  }
+  if (m === 'GET' && p === '/api/catalog') return send(res, 200, service.catalog())
+  if (m === 'POST' && p === '/api/breakdown') {
+    const body = await readBody(req)
+    if (!String(body.title ?? '').trim()) throw new InputError('title is required')
+    return send(res, 200, await breakdownTask({ title: String(body.title).slice(0, 300), description: String(body.description ?? '').slice(0, 3000), company: body.company }))
   }
 
   if (m === 'GET' && p === '/api/tasks') {
-    return send(res, 200, service.listTasks({ status: q.status, owner: q.owner, includeDone: q.include_done !== 'false' }))
+    return send(res, 200, service.listTasks({
+      status: q.status, owner: q.owner, company: q.company, topic: q.topic,
+      includeDone: q.include_done !== 'false', withComments: q.comments === 'true',
+    }))
   }
   if (m === 'POST' && p === '/api/tasks') return send(res, 201, service.createTask(await readBody(req), src))
   if (m === 'GET' && p === '/api/updates') return send(res, 200, service.listUpdates({ week: q.week }))
@@ -145,13 +156,25 @@ async function route(req, res) {
   if (m === 'GET' && p === '/api/costs') return send(res, 200, service.listCosts({ week: q.week }))
   if (m === 'POST' && p === '/api/costs') return send(res, 201, service.addCost(await readBody(req), src))
 
+  const sub = p.match(SUB)
+  if (sub && m === 'POST') {
+    const [, id, kind] = sub
+    const body = await readBody(req)
+    if (kind === 'subtasks') return send(res, 201, service.addSubtasks(id, body.subtasks ?? (body.title ? [body] : []), { position: body.position, source: src }))
+    return send(res, 201, service.addComment(id, body, src))
+  }
+
   const idm = p.match(ID)
   if (idm) {
     const [, kind, id] = idm
     if (kind === 'tasks' && m === 'GET') return send(res, 200, service.getTask(id))
     if (kind === 'tasks' && m === 'PATCH') return send(res, 200, service.updateTask(id, await readBody(req), src))
+    if (kind === 'subtasks' && m === 'PATCH') return send(res, 200, service.updateSubtask(id, await readBody(req), src))
     if (m === 'DELETE') {
-      const del = { tasks: service.deleteTask, updates: service.deleteUpdate, costs: service.deleteCost }[kind]
+      const del = {
+        tasks: service.deleteTask, updates: service.deleteUpdate, costs: service.deleteCost,
+        subtasks: (x) => service.deleteSubtask(x, src), comments: service.deleteComment,
+      }[kind]
       return send(res, 200, del(id))
     }
   }
@@ -164,8 +187,8 @@ export function createServer() {
       await route(req, res)
     } catch (e) {
       if (res.headersSent) return res.end()
-      if (e instanceof InputError || /not found/i.test(e.message)) {
-        return send(res, /not found/i.test(e.message) ? 404 : 400, { error: e.message })
+      if (e instanceof InputError || /not found/i.test(e.message) || /^Claude /.test(e.message)) {
+        return send(res, /not found/i.test(e.message) ? 404 : /^Claude /.test(e.message) ? 503 : 400, { error: e.message })
       }
       console.error(`[${req.method} ${req.url?.split('?')[0]}]`, e)
       send(res, 500, { error: e.message })
