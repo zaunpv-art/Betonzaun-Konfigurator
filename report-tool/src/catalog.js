@@ -13,21 +13,30 @@ export const COMPANIES = {
   beide: { label: 'Beide', short: 'WS+BZ' },
 }
 
+/**
+ * Topics, each with a colour that codes it everywhere (dashboard, e-mail).
+ * Eight hues in this fixed order (a validated colourblind-safe categorical
+ * palette: adjacent pairs stay apart for protan/deutan/tritan vision) plus a
+ * neutral grey for "Sonstiges". Don't add a ninth hue – a new topic either
+ * replaces one of these or goes under "Sonstiges". Colour is never the only
+ * cue: every coloured mark sits next to the topic's name.
+ */
 export const TOPICS = {
-  konfigurator: 'Konfigurator & Shop-Technik',
-  website: 'Website & Landingpages',
-  aktionen: 'Aktionen & Kampagnen',
-  ads: 'Werbeanzeigen (Meta / Google)',
-  grafik: 'Renderings, Grafik & Print',
-  content: 'Content & SEO',
-  newsletter: 'Newsletter & E-Mail',
-  recht: 'Recht & Datenschutz',
-  tracking: 'Tracking & Analytics',
-  sonstiges: 'Sonstiges',
+  konfigurator: { label: 'Konfigurator, Shop & Tracking', color: '#257de0' }, // blue
+  website:      { label: 'Website & Landingpages',        color: '#f47230' }, // orange
+  aktionen:     { label: 'Aktionen & Kampagnen',          color: '#00b894' }, // aqua
+  ads:          { label: 'Werbeanzeigen (Meta / Google)', color: '#f2a600' }, // yellow
+  grafik:       { label: 'Renderings, Grafik & Print',    color: '#ee7fac' }, // magenta
+  content:      { label: 'Content & SEO',                 color: '#008a17' }, // green
+  newsletter:   { label: 'Newsletter & E-Mail',           color: '#6a4ce2' }, // violet
+  recht:        { label: 'Recht & Datenschutz',           color: '#ec4647' }, // red
+  sonstiges:    { label: 'Sonstiges',                     color: '#8a8a85' }, // neutral
 }
+const OTHER_COLOR = '#8a8a85'
 
 export const companyLabel = (id) => COMPANIES[id]?.label ?? id ?? ''
-export const topicLabel = (id) => TOPICS[id] ?? id ?? ''
+export const topicLabel = (id) => TOPICS[id]?.label ?? id ?? ''
+export const topicColor = (id) => TOPICS[id]?.color ?? OTHER_COLOR
 
 /**
  * Step templates: the usual order of work, ending with review, approval and

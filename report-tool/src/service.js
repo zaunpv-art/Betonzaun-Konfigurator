@@ -9,7 +9,7 @@ import { shopifyConfigured, fetchShopifySales } from './sources/shopify.js'
 import { googleAdsConfigured, fetchGoogleAds } from './sources/googleAds.js'
 import { metaConfigured, fetchMetaAds } from './sources/meta.js'
 import { channelLabel } from './channels.js'
-import { COMPANIES, TOPICS, TEMPLATES, companyLabel, topicLabel } from './catalog.js'
+import { COMPANIES, TOPICS, TEMPLATES, companyLabel, topicLabel, topicColor } from './catalog.js'
 
 export { CHANNELS } from './channels.js'
 
@@ -41,6 +41,7 @@ function decorate(task, { full = false } = {}) {
     ...task,
     company_label: companyLabel(task.company),
     topic_label: topicLabel(task.topic),
+    topic_color: topicColor(task.topic),
     subtasks,
     progress: progressOf(task, subtasks),
     last_note: lastNote?.note ?? '',
@@ -275,7 +276,7 @@ export function deleteComment(id) {
 export function catalog() {
   return {
     companies: Object.entries(COMPANIES).map(([id, c]) => ({ id, label: c.label })),
-    topics: Object.entries(TOPICS).map(([id, label]) => ({ id, label })),
+    topics: Object.entries(TOPICS).map(([id, t]) => ({ id, label: t.label, color: t.color })),
     templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: t.label, topic: t.topic, steps: t.steps })),
     statuses: TASK_STATUSES,
   }

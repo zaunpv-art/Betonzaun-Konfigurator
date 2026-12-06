@@ -12,7 +12,7 @@ import { COMPANIES, TOPICS, TEMPLATES } from '../catalog.js'
 
 const STATUS = z.enum(['open', 'in_progress', 'blocked', 'done'])
 const COMPANY = z.enum(Object.keys(COMPANIES))
-const TOPIC = z.string().describe(`One of: ${Object.entries(TOPICS).map(([id, l]) => `${id} (${l})`).join(', ')}`)
+const TOPIC = z.string().describe(`One of: ${Object.entries(TOPICS).map(([id, t]) => `${id} (${t.label})`).join(', ')}`)
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD')
 
 const ok = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] })

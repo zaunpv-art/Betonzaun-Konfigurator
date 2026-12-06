@@ -35,6 +35,14 @@ backgrounds) and `src/web/logo-light.png` (dark backgrounds, used in the e-mail,
 where it is embedded so it shows without loading anything). Replace those two
 files to change the logo; `COMPANY_NAME` sets the name.
 
+**Colour coding:** each topic has its own colour (`src/catalog.js`), used for the
+topic marker, the card's left edge, the progress bar and the topic legend, which
+also filters. Eight hues from a colourblind-checked palette plus grey for
+"Sonstiges"; everything else stays neutral, so colour always means "topic".
+Status (Geplant, In Arbeit, Blockiert, Erledigt) uses its own icon + label, never
+colour alone. Don't add a ninth hue: give a new topic one of the eight or put it
+under "Sonstiges".
+
 ## Projects and steps
 
 Topics and step templates are in `src/catalog.js`, built from the kind of work in

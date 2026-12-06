@@ -39,10 +39,10 @@ function kpi(label, value, sub = '', dark = false) {
 }
 
 const h2 = (t) => `<h2 style="font-size:17px;font-weight:800;color:${C.ink};margin:30px 0 10px;letter-spacing:-.01em">
-  <span style="background:linear-gradient(transparent 58%,${C.yellow} 58%);padding:0 2px">${esc(t)}</span></h2>`
+  <span style="border-bottom:3px solid ${C.ink};padding:0 1px 2px">${esc(t)}</span></h2>`
 const th = (t, right) => `<th style="text-align:${right ? 'right' : 'left'};font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:${C.muted};padding:6px 8px;border-bottom:1px solid ${C.line}">${esc(t)}</th>`
 const td = (t, right) => `<td style="text-align:${right ? 'right' : 'left'};font-size:14px;padding:7px 8px;border-bottom:1px solid ${C.line}">${t}</td>`
-const pill = (t) => `<span style="display:inline-block;background:${C.yellow};color:${C.ink};font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:4px">${esc(t)}</span>`
+const pill = (t) => `<span style="display:inline-block;background:${C.ink};color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:4px">${esc(t)}</span>`
 const small = (t) => `<span style="color:${C.muted};font-size:12px">${t}</span>`
 
 /** logoSrc: 'cid:…' when sent (embedded), a URL for the browser preview */
@@ -101,22 +101,23 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
   }
 
   parts.push(h2('Projekte & Aufgaben'))
-  const bar = (pctDone) => {
+  const bar = (pctDone, color) => {
     const w = Math.max(0, Math.min(100, pctDone))
     return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 2px"><tr>
-      ${w > 0 ? `<td width="${w}%" style="background:${C.yellow};height:8px;border-radius:8px 0 0 8px;font-size:0;line-height:0${w === 100 ? ';border-radius:8px' : ''}">&nbsp;</td>` : ''}
+      ${w > 0 ? `<td width="${w}%" style="background:${color};height:8px;border-radius:8px 0 0 8px;font-size:0;line-height:0${w === 100 ? ';border-radius:8px' : ''}">&nbsp;</td>` : ''}
       ${w < 100 ? `<td style="background:${C.line};height:8px;border-radius:${w > 0 ? '0 8px 8px 0' : '8px'};font-size:0;line-height:0">&nbsp;</td>` : ''}
     </tr></table>`
   }
   const companyPill = (t) => t.company_label
-    ? `<span style="display:inline-block;background:${t.company === 'betonzaun' ? '#e7e7e2' : C.ink};color:${t.company === 'betonzaun' ? C.ink : C.yellow};font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
+    ? `<span style="display:inline-block;background:${t.company === 'wattstone' ? C.ink : t.company === 'beide' ? '#fff' : '#e7e7e2'};color:${t.company === 'wattstone' ? C.yellow : C.ink};${t.company === 'beide' ? `border:1.5px solid ${C.ink};` : ''}font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:2px">${esc(t.company_label)}</span>` : ''
   const card = (t) => {
     const p = t.progress
     const doneNow = t.steps_done_this_week ?? []
-    return `<div style="border:1px solid ${C.line};border-radius:12px;padding:12px 14px;margin:0 0 8px">
+    const tc = t.topic_color || '#8a8a85'
+    return `<div style="border:1px solid ${C.line};border-left:5px solid ${tc};border-radius:12px;padding:12px 14px;margin:0 0 8px">
       <div style="font-size:14px">${companyPill(t)}<b>${esc(t.title)}</b>${t.owner ? ` ${small('– ' + esc(t.owner))}` : ''}</div>
-      ${t.topic_label ? `<div style="font-size:12px;color:${C.muted};margin-top:2px">${esc(t.topic_label)}${t.due_date ? ' · fällig ' + esc(t.due_date.split('-').reverse().join('.')) : ''}</div>` : ''}
-      ${p.total ? `${bar(p.percent)}<div style="font-size:12px;color:${C.muted}"><b style="color:${C.ink}">${p.percent} %</b> · ${p.done}/${p.total} Schritte${p.next_step && t.status !== 'done' ? ` · als Nächstes: ${esc(p.next_step)}` : ''}</div>` : ''}
+      ${t.topic_label ? `<div style="font-size:12px;color:${C.muted};margin-top:2px"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${tc};margin-right:6px"></span>${esc(t.topic_label)}${t.due_date ? ' · fällig ' + esc(t.due_date.split('-').reverse().join('.')) : ''}</div>` : ''}
+      ${p.total ? `${bar(p.percent, tc)}<div style="font-size:12px;color:${C.muted}"><b style="color:${C.ink}">${p.percent} %</b> · ${p.done}/${p.total} Schritte${p.next_step && t.status !== 'done' ? ` · als Nächstes: ${esc(p.next_step)}` : ''}</div>` : ''}
       ${doneNow.length ? `<div style="font-size:12px;margin-top:6px">✓ diese Woche: ${doneNow.map(esc).join(', ')}</div>` : ''}
       ${t.status === 'blocked' && t.last_note ? `<div style="font-size:12px;color:${C.bad};margin-top:4px">Blockiert: ${esc(t.last_note)}</div>` : ''}
     </div>`
@@ -134,7 +135,7 @@ export function renderHtml(r, { logoSrc = `${config.publicUrl}/logo-light.png` }
   if (r.updates.length) {
     parts.push(h2('Updates & Berichte'))
     for (const u of r.updates) {
-      parts.push(`<div style="margin:10px 0;padding:12px 14px;background:${C.bg};border-radius:10px;border-left:4px solid ${C.yellow}">
+      parts.push(`<div style="margin:10px 0;padding:12px 14px;background:${C.bg};border-radius:10px;border-left:4px solid #c9c9c3">
         <div style="font-size:14px;font-weight:800">${esc(u.title)}</div>
         ${u.body ? `<div style="font-size:13px;color:#333;white-space:pre-wrap;margin-top:4px">${esc(u.body)}</div>` : ''}
       </div>`)
