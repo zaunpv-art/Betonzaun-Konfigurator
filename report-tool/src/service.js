@@ -32,6 +32,20 @@ function progressOf(task, subtasks) {
   return { done, total, percent, next_step: next?.title ?? null }
 }
 
+/** Days until due (negative = overdue); overdue only while not done */
+function dueInfo(task, today = localDate()) {
+  if (!task.due_date) return { due_in_days: null, overdue: false }
+  const days = Math.round((Date.parse(task.due_date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5)
+  return { due_in_days: days, overdue: task.status !== 'done' && days < 0 }
+}
+
+/** Links must be web addresses (shown as clickable links to the boss) */
+function linkOk(link) {
+  const v = str(link, 1000)
+  need(!v || /^https?:\/\/\S+$/i.test(v), 'link must start with http:// or https://')
+  return v
+}
+
 /** A task with its steps, progress and (optionally) comments and history */
 function decorate(task, { full = false } = {}) {
   const db = getDb()
@@ -45,6 +59,7 @@ function decorate(task, { full = false } = {}) {
     subtasks,
     progress: progressOf(task, subtasks),
     last_note: lastNote?.note ?? '',
+    ...dueInfo(task),
     comment_count: db.prepare('SELECT COUNT(*) AS n FROM comments WHERE task_id = ?').get(task.id).n,
   }
   if (full) {
@@ -149,10 +164,10 @@ export function createTask(input, source = 'web') {
   checkCompanyTopic(input)
   const db = getDb()
   const { lastInsertRowid: id } = db.prepare(
-    `INSERT INTO tasks (title, description, status, owner, due_date, company, topic, done_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'done' THEN ${NOW} END)`,
+    `INSERT INTO tasks (title, description, status, owner, due_date, company, topic, result, link, done_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'done' THEN ${NOW} END)`,
   ).run(title, str(input.description), status, str(input.owner, 100), input.due_date || null,
-    input.company || '', str(input.topic, 50), status)
+    input.company || '', str(input.topic, 50), str(input.result, 5000), linkOk(input.link), status)
   logEvent(id, status, str(input.note), source)
   if (input.subtasks?.length) {
     insertSubtasks(id, input.subtasks, null)
@@ -169,6 +184,8 @@ export function updateTask(id, input, source = 'web') {
   if (input.owner !== undefined) fields.owner = str(input.owner, 100)
   if (input.company !== undefined) { const c = { company: input.company }; checkCompanyTopic(c); fields.company = c.company || '' }
   if (input.topic !== undefined) fields.topic = str(input.topic, 50)
+  if (input.result !== undefined) fields.result = str(input.result, 5000)
+  if (input.link !== undefined) fields.link = linkOk(input.link)
   if (input.due_date !== undefined) {
     need(input.due_date === null || input.due_date === '' || isDateStr(input.due_date), 'due_date must be YYYY-MM-DD')
     fields.due_date = input.due_date || null
@@ -460,6 +477,10 @@ function tasksForWeek(start, end, company) {
     blocked: all.filter((t) => t.status === 'blocked'),
     open: all.filter((t) => t.status === 'open'),
     steps_done: all.reduce((n, t) => n + t.steps_done_this_week.length, 0),
+    // For the boss: what needs a decision or help, and what is due soon (as of today)
+    attention: all.filter((t) => t.status === 'blocked' || t.overdue),
+    upcoming: all.filter((t) => t.status !== 'done' && !t.overdue && t.due_in_days !== null && t.due_in_days <= 14)
+      .sort((a, b) => a.due_in_days - b.due_in_days),
   }
 }
 

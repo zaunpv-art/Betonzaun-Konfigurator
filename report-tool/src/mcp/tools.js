@@ -80,17 +80,22 @@ export function createMcpServer(backend) {
         status: STATUS.optional().describe('Only if the step is already started or done'),
       })).min(1),
       owner: z.string().optional(), due_date: DATE.optional(), status: STATUS.optional(),
+      link: z.string().url().optional().describe('Where to see the work (brief, draft, live page …)'),
     },
   }, wrap((args) => backend.createTask(args, 'claude')))
 
   server.registerTool('update_task', {
     title: 'Change task',
     description: 'Change a task: title, description, company, topic, owner, due date, or status (e.g. blocked) with a note. ' +
-      'Status follows the steps automatically (all steps done → done), so normally update steps instead.',
+      'Status follows the steps automatically (all steps done → done), so normally update steps instead. ' +
+      'When a project is finished, set result (1–3 sentences: what was delivered, numbers if any – the boss reads it) ' +
+      'and link (live page, PDF, ad preview …).',
     inputSchema: {
       id: z.number().int(), status: STATUS.optional(), note: z.string().optional(),
       title: z.string().optional(), description: z.string().optional(), owner: z.string().optional(),
       company: COMPANY.optional(), topic: z.string().optional(), due_date: DATE.nullable().optional(),
+      result: z.string().optional().describe('Outcome for the boss, e.g. "Catalogue printed (2,000 copies), PDF online"'),
+      link: z.string().optional().describe('http(s) link to the result; empty string removes it'),
     },
   }, wrap(({ id, ...rest }) => backend.updateTask(id, rest, 'claude')))
 

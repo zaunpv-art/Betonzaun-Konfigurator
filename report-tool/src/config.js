@@ -28,6 +28,8 @@ export const config = {
   dashboardPass: env('DASHBOARD_PASSWORD'),
   // true when the intranet's reverse proxy already checks who is logged in
   trustProxyAuth: env('TRUST_PROXY_AUTH') === 'true',
+  // Read-only link for the boss: <PUBLIC_URL>/view/<VIEW_TOKEN>/ – no login, can't change anything
+  viewToken: env('VIEW_TOKEN'),
 
   // Weekly e-mail
   schedule: {

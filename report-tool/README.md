@@ -18,6 +18,18 @@ Small, self-contained service for the company intranet:
   "Betonga GmbH" (each in its website's colours). A company tab has "Projects"
   and "Weekly report" (numbers for any week, forms to add costs/notes, e-mail
   preview, "send now").
+- **Staying on top of it:** due dates show as "Due in 3 days" / "Overdue 2 days"
+  on the cards; **Up next** lists the next step of each active project, most
+  urgent first (click to jump to it); the counters (in progress, blocked,
+  overdue, planned) filter the board. Finished projects get a **Result** and a
+  **Link** (live page, PDF, ad preview) that the boss sees.
+- **For the boss:** each weekly e-mail starts with **Needs attention** (blocked
+  with the reason, overdue) and ends with **Coming up** (due in the next 14
+  days). With `VIEW_TOKEN` set there is a **read-only link**
+  (`<PUBLIC_URL>/view/<VIEW_TOKEN>/`): the boss sees projects, progress and
+  weekly reports any time without a login and can't change anything; the
+  e-mail's "Open live view" button uses it. Anyone with the link can read, so
+  share it only with the boss and change the token to revoke it.
 - **Claude connector (MCP)**: Claude creates projects and breaks them into
   steps, ticks steps off and comments while you work, files the ads performance
   report and other figures, reads the report and (when asked) sends it.

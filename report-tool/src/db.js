@@ -112,6 +112,9 @@ export function getDb() {
   const cols = db.prepare('PRAGMA table_info(tasks)').all().map((c) => c.name)
   if (!cols.includes('company')) db.exec("ALTER TABLE tasks ADD COLUMN company TEXT NOT NULL DEFAULT ''")
   if (!cols.includes('topic')) db.exec("ALTER TABLE tasks ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
+  // What came out of a project (shown to the boss) and where to see it
+  if (!cols.includes('result')) db.exec("ALTER TABLE tasks ADD COLUMN result TEXT NOT NULL DEFAULT ''")
+  if (!cols.includes('link')) db.exec("ALTER TABLE tasks ADD COLUMN link TEXT NOT NULL DEFAULT ''")
   // Weekly figures and sent reports belong to one company (each has its own report)
   for (const table of ['updates', 'costs', 'reports']) {
     const have = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)

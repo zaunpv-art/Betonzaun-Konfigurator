@@ -210,6 +210,34 @@
   .comment:hover .cops, .comment:focus-within .cops { opacity: 1; }
   .comment .cops button { font-size: 10px; padding: 0 6px; border-color: var(--line); }
   .desc.muted { color: var(--muted); font-style: italic; }
+  /* Due dates */
+  .due { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .due.late { background: #fdecec; color: #b42f30; }
+  .due.soon { background: #fff4d6; color: #8a5a00; }
+  .due.late::before { content: '⚠ '; }
+  .due.soon::before { content: '⏱ '; }
+  .result { margin-top: 10px; background: var(--bg); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  .result b { font-weight: 800; }
+  .result a { color: var(--ink); font-weight: 700; }
+  /* Up next */
+  .upnext { margin-bottom: 18px; }
+  .upnext h2 { font-size: 15px; margin-bottom: 8px; }
+  .upnext ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .upnext li { display: grid; grid-template-columns: 6px 1fr auto; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  .upnext li:hover { border-color: var(--ink); }
+  .upnext li .c { width: 6px; height: 28px; border-radius: 3px; background: var(--c); }
+  .upnext li .s { font-weight: 700; }
+  .upnext li .p { font-size: 12px; color: var(--muted); }
+  .upnext[hidden] { display: none; }
+  .chip { cursor: pointer; }
+  .chip.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .chip.late { color: #b42f30; }
+  /* Read-only link for the boss: nothing editable */
+  body.readonly #newProjectBtn, body.readonly .addstep, body.readonly .addcomment, body.readonly ol.steps li .ops,
+  body.readonly .cops, body.readonly .projops, body.readonly [data-act=edit], body.readonly #sendBtn,
+  body.readonly #view-bericht details, body.readonly [data-del-cost], body.readonly [data-del-update] { display: none !important; }
+  body.readonly ol.steps li .chk { pointer-events: none; }
+  body.readonly .desc.muted { display: none; }
   .addcomment textarea { min-height: 38px; }
   .projops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
   .projops button, .projops select { font-size: 12px; padding: 4px 10px; }
@@ -278,10 +306,14 @@
         <option value="all">All incl. done</option>
         <option value="done">Done only</option>
         <option value="blocked">Blocked only</option>
+        <option value="overdue">Overdue only</option>
+        <option value="in_progress">In progress only</option>
+        <option value="open">Planned only</option>
       </select>
     </div>
   </div>
   <div class="chips" id="chips"></div>
+  <section class="upnext" id="upNext" hidden><h2>Up next</h2><ol id="upNextList"></ol></section>
   <div class="legend" id="legend" aria-label="Topics"></div>
   <div class="errors" id="projErrors"></div>
   <div id="projectList"></div>
@@ -370,6 +402,10 @@
         <label>Due <input type="date" name="due_date"></label>
       </div>
       <label>Description / goal <textarea name="description" placeholder="What is it about, what is the result?"></textarea></label>
+      <div class="grid3" id="resultFields">
+        <label style="grid-column: span 2">Result <span class="hint">– what came out of it, for the boss (e.g. "Catalogue printed, 2,000 copies")</span><textarea name="result" style="min-height:44px"></textarea></label>
+        <label>Link <input name="link" type="url" placeholder="https://…"></label>
+      </div>
       <div id="stepSection">
       <div class="sect" style="margin:6px 0 0">Steps – in the order they are done (optional, you can add them later)</div>
       <div class="helpers">
@@ -467,7 +503,9 @@ function showTab() {
     $('subProjekte').classList.toggle('active', !report); $('subBericht').classList.toggle('active', report)
     showRecipients()
   }
-  $('topbarText').innerHTML = `${cfg.top} – weekly report by e-mail <b>every Monday</b>`
+  $('topbarText').innerHTML = document.body.classList.contains('readonly')
+    ? `${cfg.top} – <b>read-only view</b>, always up to date`
+    : `${cfg.top} – weekly report by e-mail <b>every Monday</b>`
   // Logo: the brand's own on its tab, both small and grey on the neutral tabs
   const neutral = cfg.theme === 'neutral'
   $('wordmark').hidden = !neutral
@@ -507,7 +545,8 @@ function visible(t) {
   if (filters.topic && (t.topic || '') !== filters.topic) return false
   if (filters.status === 'active' && t.status === 'done') return false
   if (filters.status === 'done' && t.status !== 'done') return false
-  if (filters.status === 'blocked' && t.status !== 'blocked') return false
+  if (['blocked', 'in_progress', 'open'].includes(filters.status) && t.status !== filters.status) return false
+  if (filters.status === 'overdue' && !t.overdue) return false
   if (filters.q) {
     const hay = [t.title, t.description, t.owner, t.topic_label, ...t.subtasks.map((s) => s.title)].join(' ').toLowerCase()
     if (!hay.includes(filters.q.toLowerCase())) return false
@@ -520,10 +559,21 @@ function renderProjects() {
   const count = (s) => scope.filter((t) => t.status === s).length
   const weekAgo = Date.now() - 7 * 864e5
   const stepsWeek = scope.reduce((n, t) => n + t.subtasks.filter((s) => s.status === 'done' && s.done_at && Date.parse(s.done_at) > weekAgo).length, 0)
-  $('chips').innerHTML = `<span class="chip"><b>${count('in_progress')}</b> in progress</span>
-    <span class="chip"><b>${count('blocked')}</b> blocked</span>
-    <span class="chip"><b>${count('open')}</b> planned</span>
-    <span class="chip"><b>${stepsWeek}</b> steps done in the last 7 days</span>`
+  const overdue = scope.filter((t) => t.overdue).length
+  const chip = (st, n, label, cls = '') => `<button class="chip ${cls} ${filters.status === st ? 'on' : ''}" data-chip="${st}" title="Show only these">${`<b>${n}</b> ${label}`}</button>`
+  $('chips').innerHTML = chip('in_progress', count('in_progress'), 'in progress') + chip('blocked', count('blocked'), 'blocked') +
+    (overdue ? chip('overdue', overdue, 'overdue', 'late') : '') + chip('open', count('open'), 'planned') +
+    `<span class="chip"><b>${stepsWeek}</b> steps done in the last 7 days</span>`
+
+  // Up next: the next step of each active project, most urgent first
+  const urgency = (t) => (t.status === 'blocked' ? -1e6 : 0) + (t.due_in_days ?? 1e5) + (t.status === 'in_progress' ? -0.5 : 0)
+  const next = scope.filter((t) => t.status !== 'done' && t.progress.next_step).sort((a, b) => urgency(a) - urgency(b)).slice(0, 6)
+  $('upNext').hidden = !next.length || filters.status !== 'active' || Boolean(filters.q || filters.topic)
+  $('upNextList').innerHTML = next.map((t) => `<li data-goto="${t.id}" style="--c:${t.topic_color}" title="Open project">
+      <span class="c"></span>
+      <div><div class="s">${esc(t.progress.next_step)}</div><div class="p">${esc(t.title)}${filters.company ? '' : ' · ' + esc(t.company_label || '')}</div></div>
+      <span>${dueBadge(t) || (t.status === 'blocked' ? '<span class="st blocked">Blocked</span>' : '')}</span>
+    </li>`).join('')
 
   // Topic legend: colour key and filter in one (counts follow the other filters)
   const counts = {}
@@ -565,12 +615,14 @@ function projectCard(t) {
     <div class="head">
       ${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span>` : ''}
       <span class="st ${t.status}">${STATUS_LABEL[t.status]}</span>
+      ${dueBadge(t)}
     </div>
     <h3>${esc(t.title)}</h3>
     ${meta ? `<div class="meta">${meta}</div>` : ''}
     <div class="bar" role="progressbar" aria-valuenow="${p.percent}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.percent}%"></i></div>
     <div class="prog"><span><b>${p.percent} %</b> · ${p.done}/${p.total} steps</span>
       <span>${t.status !== 'done' && p.next_step ? 'Next: ' + esc(p.next_step) : ''}</span></div>
+    ${resultBox(t)}
     <div class="cardops">
       <button class="toggle" data-act="toggle">${isOpen ? 'Close ▲' : 'Steps & comments ▼'}</button>
       <button class="toggle" data-act="edit" title="Rename, change description, company, topic, owner, due date">✎ Edit</button>
@@ -630,6 +682,20 @@ function projectDetails(t) {
 }
 
 const findTask = (id) => tasks.find((t) => t.id === Number(id))
+function dueBadge(t) {
+  if (!t.due_date || t.status === 'done') return ''
+  const d = t.due_in_days
+  if (d < 0) return `<span class="due late">Overdue ${-d} day${d === -1 ? '' : 's'}</span>`
+  if (d === 0) return '<span class="due soon">Due today</span>'
+  if (d <= 7) return `<span class="due soon">Due in ${d} day${d === 1 ? '' : 's'}</span>`
+  return ''
+}
+const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '')
+function resultBox(t) {
+  const url = safeUrl(t.link)
+  if (!t.result && !url) return ''
+  return `<div class="result">${t.result ? `<b>Result:</b> ${esc(t.result)} ` : ''}${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open link →</a>` : ''}</div>`
+}
 let editing = {} // { step: id } or { comment: id } while editing inline
 function focusEdit(taskId) {
   document.querySelector(`[data-task="${taskId}"] .editform input, [data-task="${taskId}"] .editform textarea`)?.focus()
@@ -706,6 +772,17 @@ $('legend').addEventListener('click', (e) => {
   filters.topic = filters.topic === b.dataset.topic ? '' : b.dataset.topic; renderProjects()
 })
 $('statusFilter').onchange = (e) => { filters.status = e.target.value; renderProjects() }
+$('chips').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-chip]'); if (!b) return
+  filters.status = filters.status === b.dataset.chip ? 'active' : b.dataset.chip
+  $('statusFilter').value = filters.status; renderProjects()
+})
+$('upNextList').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-goto]'); if (!li) return
+  const id = Number(li.dataset.goto)
+  open.add(id); saveOpen(); renderProjects()
+  document.querySelector(`[data-task="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+})
 $('search').oninput = (e) => { filters.q = e.target.value.trim(); renderProjects() }
 
 // ─── New project dialog ─────────────────────────────────────────────────────
@@ -777,6 +854,8 @@ function openDialog(t = null) {
     f.owner.value = t.owner || ''
     f.due_date.value = t.due_date || ''
     f.description.value = t.description || ''
+    f.result.value = t.result || ''
+    f.link.value = t.link || ''
   } else {
     if (filters.company) $('fCompany').value = filters.company
     $('fOwner').value = localStorage.getItem('reportAuthor') || ''
@@ -941,7 +1020,8 @@ Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s
   $('statusLine').innerHTML = (s.smtp && targets.length
     ? `Sent automatically every ${days[s.schedule.weekday]} at ${s.schedule.hour}:00 – ${targets.map((r) => `${esc(r.name)} to ${esc(r.recipients.join(', '))}`).join(' · ')}. `
     : 'Automatic sending not set up (SMTP / recipients missing). ') +
-    `Claude connector: <code>${esc(s.mcpUrl)}</code>`
+    (s.mcpUrl ? `Claude connector: <code>${esc(s.mcpUrl)}</code>` : '') +
+    (s.viewUrl ? ` · Read-only link for your boss: <code>${esc(s.viewUrl)}</code>` : '')
   if (!$('view-projekte').hidden) renderProjects()
 }).catch(() => {})
 

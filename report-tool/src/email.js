@@ -68,6 +68,23 @@ const td = (t, right) => `<td style="text-align:${right ? 'right' : 'left'};font
 const pill = (t) => `<span style="display:inline-block;background:${C.ink};color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:4px">${esc(t)}</span>`
 const small = (t) => `<span style="color:${C.muted};font-size:12px">${t}</span>`
 
+/** The boss opens the read-only link when there is one (no login needed) */
+const liveLink = (r) => `${config.publicUrl}/${config.viewToken ? `view/${config.viewToken}/` : ''}?week=${r.week.start}#${r.company}-bericht`
+const dmy = (d) => d.split('-').reverse().join('/')
+/** "due 15/02/2027", red "overdue by 3 days" */
+function dueText(t) {
+  if (!t.due_date) return ''
+  if (t.overdue) return `<b style="color:${C.bad}">overdue by ${-t.due_in_days} day${t.due_in_days === -1 ? '' : 's'}</b> (due ${esc(dmy(t.due_date))})`
+  return `due ${esc(dmy(t.due_date))}`
+}
+const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : '')
+function resultHtml(t) {
+  const url = safeUrl(t.link)
+  if (!t.result && !url) return ''
+  return `<div style="font-size:13px;margin-top:8px;padding:8px 10px;background:${C.bg};border-radius:8px">
+    <b>Result:</b> ${esc(t.result)}${url ? ` <a href="${esc(url)}" style="color:${C.ink};font-weight:700">Open →</a>` : ''}</div>`
+}
+
 /** logoSrc: 'cid:…' when sent (embedded), a URL for the browser preview */
 export function renderHtml(r, { logoSrc } = {}) {
   C = { ...(THEMES[r.company] ?? THEMES.wattstone), ...STATUS_COLORS }
@@ -83,6 +100,16 @@ export function renderHtml(r, { logoSrc } = {}) {
     ${kpi('Spend', money(r.spend.total, c), changeCell(r.change.spend, true))}
     ${kpi('ROAS', r.kpis.roas == null ? '–' : `${num(r.kpis.roas, 2)}×`, `<div style="font-size:12px;color:${C.muted};margin-top:4px">Revenue ÷ ad spend</div>`)}
   </tr></table>`)
+
+  const attention = r.tasks.attention ?? []
+  if (attention.length) {
+    parts.push(`<div style="margin:18px 0 0;padding:14px 16px;border:1.5px solid ${C.bad};border-radius:12px">
+      <div style="font-size:13px;font-weight:800;color:${C.bad};text-transform:uppercase;letter-spacing:.05em">Needs attention</div>
+      ${attention.map((t) => `<div style="font-size:14px;margin-top:8px"><b>${esc(t.title)}</b> –
+        ${t.status === 'blocked' ? `<span style="color:${C.bad}">blocked${t.last_note ? ': ' + esc(t.last_note) : ''}</span>` : ''}
+        ${t.status === 'blocked' && t.overdue ? ' · ' : ''}${t.overdue ? dueText(t) : ''}</div>`).join('')}
+    </div>`)
+  }
 
   parts.push(h2('Shop sales'))
   if (s) {
@@ -142,10 +169,11 @@ export function renderHtml(r, { logoSrc } = {}) {
     const tc = t.topic_color || '#8a8a85'
     return `<div style="border:1px solid ${C.line};border-left:5px solid ${tc};border-radius:12px;padding:12px 14px;margin:0 0 8px">
       <div style="font-size:14px">${companyPill(t)}<b>${esc(t.title)}</b>${t.owner ? ` ${small('– ' + esc(t.owner))}` : ''}</div>
-      ${t.topic_label ? `<div style="font-size:12px;color:${C.muted};margin-top:2px"><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${tc};margin-right:6px"></span>${esc(t.topic_label)}${t.due_date ? ' · due ' + esc(t.due_date.split('-').reverse().join('/')) : ''}</div>` : ''}
+      ${t.topic_label || t.due_date ? `<div style="font-size:12px;color:${C.muted};margin-top:2px">${t.topic_label ? `<span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${tc};margin-right:6px"></span>${esc(t.topic_label)}` : ''}${t.due_date ? `${t.topic_label ? ' · ' : ''}${dueText(t)}` : ''}</div>` : ''}
       ${p.total ? `${bar(p.percent, tc)}<div style="font-size:12px;color:${C.muted}"><b style="color:${C.ink}">${p.percent} %</b> · ${p.done}/${p.total} steps${p.next_step && t.status !== 'done' ? ` · next: ${esc(p.next_step)}` : ''}</div>` : ''}
       ${doneNow.length ? `<div style="font-size:12px;margin-top:6px">✓ this week: ${doneNow.map(esc).join(', ')}</div>` : ''}
       ${t.status === 'blocked' && t.last_note ? `<div style="font-size:12px;color:${C.bad};margin-top:4px">Blocked: ${esc(t.last_note)}</div>` : ''}
+      ${resultHtml(t)}
     </div>`
   }
   const group = (title, list) => !list.length ? '' : `<p style="font-size:13px;font-weight:800;margin:14px 0 6px">${esc(title)}${pill(list.length)}</p>${list.map(card).join('')}`
@@ -157,6 +185,12 @@ export function renderHtml(r, { logoSrc } = {}) {
   ].join('')
   if (r.tasks.steps_done) parts.push(`<p style="font-size:13px;color:${C.muted};margin:0 0 4px">${r.tasks.steps_done} steps completed this week.</p>`)
   parts.push(taskHtml || `<p style="color:${C.muted}">No tasks recorded.</p>`)
+  const upcoming = r.tasks.upcoming ?? []
+  if (upcoming.length) {
+    parts.push(`<p style="font-size:13px;font-weight:800;margin:18px 0 6px">Coming up (next 14 days)</p>
+      <table width="100%" cellspacing="0" cellpadding="0">${upcoming.map((t) =>
+        `<tr>${td(`${esc(t.title)} ${small(`${t.progress.percent} % done`)}`)}${td(t.due_in_days === 0 ? '<b>today</b>' : `${esc(dmy(t.due_date))} ${small(`in ${t.due_in_days} day${t.due_in_days === 1 ? '' : 's'}`)}`, true)}</tr>`).join('')}</table>`)
+  }
 
   if (r.updates.length) {
     parts.push(h2('Updates & reports'))
@@ -172,7 +206,7 @@ export function renderHtml(r, { logoSrc } = {}) {
     parts.push(`<p style="font-size:12px;color:${C.bad};margin-top:24px">Note: ${r.errors.map(esc).join(' · ')}</p>`)
   }
 
-  const link = `${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`
+  const link = liveLink(r)
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(subject(r))}</title></head>
 <body style="margin:0;background:${C.bg};font-family:${FONT};color:${C.text}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
@@ -211,16 +245,22 @@ export function renderText(r) {
   ]
   const metrics = Object.entries(r.metrics ?? {})
   if (metrics.length) lines.push('', 'Further metrics:', ...metrics.map(([k, v]) => `  ${k}: ${v}`))
+  if (r.tasks.attention?.length) {
+    lines.push('', 'NEEDS ATTENTION:', ...r.tasks.attention.map((t) =>
+      `  ! ${t.title}${t.status === 'blocked' ? ' – blocked' + (t.last_note ? ': ' + t.last_note : '') : ''}${t.overdue ? ` – overdue by ${-t.due_in_days} day(s), due ${dmy(t.due_date)}` : ''}`))
+  }
   lines.push('', 'Projects & tasks:')
   for (const [key, label] of Object.entries(STATUS_LABEL)) {
     for (const t of r.tasks[key]) {
       const p = t.progress
       lines.push(`  [${label}]${t.company_label ? ' ' + t.company_label + ':' : ''} ${t.title}${p?.total ? ` – ${p.percent} % (${p.done}/${p.total})` : ''}`)
       if (t.steps_done_this_week?.length) lines.push(`      ✓ ${t.steps_done_this_week.join(', ')}`)
+      if (t.result || t.link) lines.push(`      Result: ${t.result}${t.link ? ' ' + t.link : ''}`)
     }
   }
+  if (r.tasks.upcoming?.length) lines.push('', 'Coming up (next 14 days):', ...r.tasks.upcoming.map((t) => `  ${dmy(t.due_date)}  ${t.title} (${t.progress.percent} %)`))
   if (r.updates.length) lines.push('', 'Updates:', ...r.updates.map((u) => `  • ${u.title}${u.body ? '\n    ' + u.body.replace(/\n/g, '\n    ') : ''}`))
-  lines.push('', `Live view: ${config.publicUrl}/?week=${r.week.start}#${r.company}-bericht`)
+  lines.push('', `Live view: ${liveLink(r)}`)
   return lines.filter((l) => l !== null).join('\n')
 }
 

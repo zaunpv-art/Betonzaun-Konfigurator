@@ -295,3 +295,43 @@ test('Claude breakdown request and parsing', async () => {
   assert.match(sent.headers.get('anthropic-beta'), /server-side-fallback-2026-07-01/)
   assert.match(sent.body.messages[0].content, /Company: Betonga GmbH/)
 })
+
+test('due dates, results and the boss view of the report', async () => {
+  const today = dates.localDate()
+  const late = svc.createTask({ title: 'Late flyer', company: 'wattstone', due_date: dates.addDays(today, -3), subtasks: ['A', 'B'] })
+  assert.equal(late.overdue, true)
+  assert.equal(late.due_in_days, -3)
+  const soon = svc.createTask({ title: 'Soon newsletter', company: 'wattstone', due_date: dates.addDays(today, 5), subtasks: ['A'] })
+  assert.equal(soon.overdue, false)
+  const done = svc.updateTask(soon.id, { result: 'Sent to 4,200 subscribers', link: 'https://example.com/nl' })
+  assert.equal(done.result, 'Sent to 4,200 subscribers')
+  assert.throws(() => svc.updateTask(soon.id, { link: 'javascript:alert(1)' }), /link must start/)
+
+  const r = await svc.buildReport(today, 'wattstone')
+  assert.ok(r.tasks.attention.some((t) => t.id === late.id))
+  assert.ok(r.tasks.upcoming.some((t) => t.id === soon.id))
+  const html = renderHtml(r)
+  assert.match(html, /Needs attention/)
+  assert.match(html, /overdue by 3 days/)
+  assert.match(html, /Coming up/)
+  assert.match(html, /Sent to 4,200 subscribers/)
+  assert.match(renderText(r), /NEEDS ATTENTION/)
+})
+
+test('read-only boss link', async () => {
+  const { config } = await import('../src/config.js')
+  config.viewToken = 'boss-token'
+  assert.equal((await fetch(`${base}/view/wrong/`)).status, 404)
+  const redirect = await fetch(`${base}/view/boss-token`, { redirect: 'manual' })
+  assert.equal(redirect.status, 302)
+  const page = await fetch(`${base}/view/boss-token/`)
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /class="readonly"/)
+  assert.equal((await fetch(`${base}/view/boss-token/api/tasks`)).status, 200)
+  assert.equal((await fetch(`${base}/view/boss-token/api/report?company=betonga&week=2026-11-30`)).status, 200)
+  assert.equal((await fetch(`${base}/view/boss-token/logo.png`)).status, 200)
+  assert.equal((await fetch(`${base}/view/boss-token/api/tasks`, { method: 'POST', body: '{"title":"x"}' })).status, 403)
+  assert.equal((await fetch(`${base}/view/boss-token/api/costs`)).status, 404)
+  config.viewToken = ''
+  assert.equal((await fetch(`${base}/view/boss-token/`)).status, 404)
+})

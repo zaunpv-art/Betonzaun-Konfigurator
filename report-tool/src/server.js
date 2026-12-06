@@ -106,6 +106,15 @@ async function route(req, res) {
     return res.end(ASSETS[p])
   }
 
+  // Read-only view for the boss: /view/<VIEW_TOKEN>/…, GET only, no login
+  const view = url.pathname.match(/^\/view\/([^/]+)(\/.*)?$/)
+  if (view) {
+    if (!config.viewToken || !safeEqual(view[1], config.viewToken)) return send(res, 404, { error: 'Not found' })
+    if (!view[2]) { res.writeHead(302, { Location: `${url.pathname}/${url.search}` }); return res.end() }
+    if (req.method !== 'GET') return send(res, 403, { error: 'This is a read-only link' })
+    return routeReadOnly(view[2].replace(/\/$/, '') || '/', q, res)
+  }
+
   const mcpMatch = p.match(/^\/mcp(?:\/([^/]+))?$/)
   if (mcpMatch) {
     const auth = authenticate(req, { mcp: true, mcpPathKey: mcpMatch[1] })
@@ -142,6 +151,7 @@ async function route(req, res) {
       reports: Object.fromEntries(Object.entries(config.reports).map(([id, r]) => [id, { name: r.name, recipients: r.recipients, cc: r.cc }])),
       schedule: config.schedule, timeZone: config.timeZone,
       smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`, breakdown: breakdownAvailable(),
+      viewUrl: config.viewToken ? `${config.publicUrl}/view/${config.viewToken}/` : null,
     })
   }
   if (m === 'GET' && p === '/api/catalog') return send(res, 200, service.catalog())
@@ -185,6 +195,30 @@ async function route(req, res) {
       }[kind]
       return send(res, 200, del(id))
     }
+  }
+  return send(res, 404, { error: 'Not found' })
+}
+
+const READONLY_DASHBOARD = DASHBOARD.replace('<body data-theme="neutral">', '<body data-theme="neutral" class="readonly">')
+
+async function routeReadOnly(p, q, res) {
+  if (ASSETS[p]) {
+    res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
+    return res.end(ASSETS[p])
+  }
+  if (p === '/') return send(res, 200, READONLY_DASHBOARD, 'text/html; charset=utf-8')
+  if (p === '/preview') {
+    const report = await service.buildReport(q.week, q.company || 'wattstone')
+    return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
+  }
+  if (p === '/api/report') return send(res, 200, await service.buildReport(q.week, q.company))
+  if (p === '/api/catalog') return send(res, 200, service.catalog())
+  if (p === '/api/tasks') return send(res, 200, service.listTasks({ company: q.company, withComments: q.comments === 'true' }))
+  if (p === '/api/status') {
+    return send(res, 200, {
+      readOnly: true, schedule: config.schedule, smtp: Boolean(config.smtp.host), breakdown: false,
+      reports: Object.fromEntries(Object.entries(config.reports).map(([id, r]) => [id, { name: r.name, recipients: r.recipients, cc: [] }])),
+    })
   }
   return send(res, 404, { error: 'Not found' })
 }
