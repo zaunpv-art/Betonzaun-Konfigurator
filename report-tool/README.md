@@ -16,8 +16,17 @@ Small, self-contained service for the company intranet:
   "Done"; "Blocked" is set by hand with a reason).
 - **Dashboard** for the intranet: tabs "All" (neutral), "Wattstone GmbH" and
   "Betonga GmbH" (each in its website's colours). A company tab has "Projects"
-  and "Weekly report" (numbers for any week, forms to add costs/notes, e-mail
-  preview, "send now").
+  and "Reports": any week, month or custom period (optionally tasks only), with
+  ▲▼ against the period before, highlights, forms to add costs/notes, e-mail
+  preview, "send now", the schedule and what goes into the next report.
+- **Reports by e-mail:** per company weekly, monthly or both, on the day and hour
+  you choose, to the recipients you choose, with a reminder e-mail beforehand
+  (listing what is still missing). Claude can plan the next report (`plan_report`).
+- **People & permissions:** who can open the workspace is set in the intranet
+  (`reports.view`; `reports.manage` = owner). Owners tick per person on the
+  People page: comment, create, edit, files, delete, reports – or turn access off.
+- **Files** on projects (briefs, drafts, photos; up to 20 MB each), stored next to
+  the database (`FILES_DIR` to change).
 - **Staying on top of it:** due dates show as "Due in 3 days" / "Overdue 2 days"
   on the cards; **Up next** lists the next step of each active project, most
   urgent first (click to jump to it); the counters (in progress, blocked,
@@ -103,7 +112,7 @@ Step by step: [docs/setup-render-and-intranet.md](docs/setup-render-and-intranet
 
 - The tool runs as its own Render service (`render.yaml` in the repository root, with a disk for the data).
 - The intranet tile signs people in (`INTRANET_URL`, `INTRANET_SSO_SECRET` = the intranet's `SSO_REPORTS_SECRET`).
-- Who sees the workspace is set per person in the intranet: **reports.manage** edits, **reports.view** is read-only.
+- Who sees the workspace is set per person in the intranet: **reports.manage** makes an owner, **reports.view** a member; owners set what each member may do on the People page (default: look only).
   Comments carry the signed-in name.
 - Without a session, `/` redirects to the intranet tile. Scripts and Claude keep using `REPORT_API_KEY`.
 
@@ -121,8 +130,14 @@ Other ways to plug it in:
 
 | Method | Path | |
 | --- | --- | --- |
-| GET | `/api/report?company=wattstone\|betonga&week=YYYY-MM-DD` | one company's report for the week containing that date (default: last week) |
-| POST | `/api/report/send` | `{ "company", "week"?, "to"?: [..] }` send now (without `to`: the company's recipients) |
+| GET | `/api/report?company=&period=week\|month\|custom&date=YYYY-MM-DD&start=&end=&sections=a,b&tasks_only=true` | one company's report (default: last week) |
+| POST | `/api/report/send` | `{ company, period?, date?, start?, end?, sections?, highlights?, intro?, tasks_only?, to? }` send now (without `to`: the company's recipients) |
+| GET/PUT | `/api/report-settings/:company` | schedule (`frequency`, `weekday`, `hour`, `month_day`), `recipients`, `cc`, default `sections`, `reminder {enabled, days_before, hour, to}` |
+| GET/PUT | `/api/report-plan` | what goes into one week's / month's report: `{ company, period, date?, highlights, intro, sections, task_ids, clear? }` |
+| GET | `/api/sections` | the report sections |
+| GET/PUT | `/api/people`, `/api/people/:id` | owners only: members and `{perms: [...], blocked}` |
+| GET/POST | `/api/tasks/:id/files` | list / upload (body = the file, name in `X-Filename`, ≤ 20 MB) |
+| GET/DELETE | `/api/files/:id` | download / delete |
 | GET | `/api/reports` | e-mails already sent |
 | GET/POST | `/api/tasks` | list (`?company=&topic=&status=&owner=&comments=true`) / create `{title, company, topic, description, owner, due_date, subtasks: [...]}` |
 | GET/PATCH/DELETE | `/api/tasks/:id` | `PATCH {status?, note?, …}` – each change is logged with its source |
@@ -144,7 +159,9 @@ from it – tell me what it uses and I'll wire it in.
 The tool exposes these MCP tools: `list_tasks`, `get_task`, `create_task` (always
 with steps), `update_task`, `add_subtasks`, `update_subtask`, `delete_subtask`,
 `add_comment`, `post_ads_performance`, `post_update`, `add_cost`,
-`get_weekly_report`, `send_weekly_report`.
+`get_report`, `send_report` (week, month or any period, tasks only, chosen sections),
+`plan_report` (highlights, note, sections for the next scheduled report),
+`get_report_settings`, `update_report_settings` (schedule, recipients, reminder).
 
 **Claude Code:**
 
@@ -200,12 +217,13 @@ Each company also has its own data sources: `WATTSTONE_SHOPIFY_STORE_DOMAIN`,
 token / OAuth and the Meta token are shared (unprefixed) unless set per company.
 Figures that Claude or people post always name the company.
 
-The server sends last week's reports once the configured weekday/hour has passed
-and records each, so restarts never send twice (if one company's e-mail fails,
-the other still goes out and the failed one is retried); if the server was down at 08:00 it
-catches up when it starts (a fresh install also sends last week's report right
-away once SMTP and recipients are set). Alternative: `SCHEDULE_ENABLED=false`
-and a system cron `0 8 * * 1 cd /app && npm run send-weekly`.
+The schedule is set per company in the dashboard (Reports → Schedule) or by
+Claude; `SCHEDULE_WEEKDAY` / `SCHEDULE_HOUR` are only the defaults. Each report
+sent is recorded, so restarts never send twice (if one company's e-mail fails, the
+other still goes out and the failed one is retried); a server that was down
+catches up within two days. A slot that had already passed when the schedule was
+changed is skipped. The reminder goes to the address in the settings, else to the
+owners who have signed in, else `REPORT_REMINDER_TO`.
 
 `npm run send-weekly -- betonga` sends one company only; `npm run preview --
 2026-11-30` writes both e-mails to `data/preview-<company>.html`.

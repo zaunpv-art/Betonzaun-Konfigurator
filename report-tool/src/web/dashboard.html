@@ -232,10 +232,57 @@
   .chip { cursor: pointer; }
   .chip.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
   .chip.late { color: #b42f30; }
+  [hidden] { display: none !important; }
+  body.member:not(.can-edit) .desc.muted { display: none; }
+  #scheduleCard summary { cursor: pointer; font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+  /* Members only see the controls for what the owner allowed them (classes can-… on <body>) */
+  body.member:not(.can-create) #newProjectBtn,
+  body.member:not(.can-edit) .addstep, body.member:not(.can-edit) ol.steps li .ops, body.member:not(.can-edit) [data-act=edit],
+  body.member:not(.can-edit) .projops select, body.member:not(.can-delete) [data-act=deltask],
+  body.member:not(.can-comment) .addcomment, body.member:not(.can-files) .upload,
+  body.member:not(.can-report) #sendBtn, body.member:not(.can-report) #view-bericht details.add,
+  body.member:not(.can-report) [data-del-cost], body.member:not(.can-report) [data-del-update],
+  body.member:not(.can-report) .ownersonly, body.member:not(.can-report) #planCard { display: none !important; }
+  body.member:not(.can-edit) ol.steps li .chk { pointer-events: none; }
+  body.member:not(.can-edit):not(.can-delete) .projops:not(:has(> :not([hidden]))) { display: none; }
+  /* Files on a project */
+  .files { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+  .files li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .files li a { font-weight: 600; color: inherit; overflow-wrap: anywhere; }
+  .files li .muted { font-size: 12px; margin-left: auto; white-space: nowrap; }
+  .files li button { padding: 0 6px; }
+  .upload { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 12px; margin-bottom: 8px; }
+  .upload input { display: none; }
+  .details.dragover { outline: 2px dashed var(--accent); outline-offset: 4px; }
+  /* Report builder */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--btn-radius, 8px); overflow: hidden; background: #fff; }
+  .seg button { border: 0; border-radius: 0; background: transparent; }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .rtools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 14px; }
+  .rtools label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+  .highlights { border-left: 4px solid var(--accent); }
+  .highlights ul { margin: 6px 0 0; padding-left: 18px; }
+  .highlights .intro { margin: 0 0 6px; white-space: pre-wrap; }
+  .plan { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: 14px; }
+  .plan form { display: grid; gap: 8px; }
+  .plan label { font-size: 13px; font-weight: 600; display: grid; gap: 4px; }
+  .plan .checks { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 400; }
+  .plan .checks label { display: inline-flex; font-weight: 400; gap: 5px; }
+  .plan .when { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .plan .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  /* People */
+  .people { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .people th, .people td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .people th.p, .people td.p { text-align: center; width: 86px; }
+  .people th.p { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .people tr.blocked td:not(.keep) { opacity: .45; }
+  .people .role { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .howto { font-size: 13px; color: var(--muted); }
+  .howto ol { margin: 6px 0 0; padding-left: 20px; }
   /* Read-only link for the boss: nothing editable */
   body.readonly #newProjectBtn, body.readonly .addstep, body.readonly .addcomment, body.readonly ol.steps li .ops,
   body.readonly .cops, body.readonly .projops, body.readonly [data-act=edit], body.readonly #sendBtn,
-  body.readonly #view-bericht details, body.readonly [data-del-cost], body.readonly [data-del-update] { display: none !important; }
+  body.readonly #view-bericht details.add, body.readonly .upload, body.readonly .ownersonly, body.readonly #planCard, body.readonly [data-del-cost], body.readonly [data-del-update] { display: none !important; }
   body.readonly ol.steps li .chk { pointer-events: none; }
   body.readonly .desc.muted { display: none; }
   .addcomment textarea { min-height: 38px; }
@@ -280,11 +327,12 @@
     <a href="#alle" data-tab="alle">All</a>
     <a href="#wattstone" data-tab="wattstone">Wattstone GmbH</a>
     <a href="#betonga" data-tab="betonga">Betonga GmbH</a>
+    <a href="#people" data-tab="people" id="peopleTab" hidden>People</a>
   </nav>
 </div></div>
 <div class="subnav" id="subnav"><div class="in">
   <a id="subProjekte">Projects</a>
-  <a id="subBericht">Weekly report</a>
+  <a id="subBericht">Reports</a>
   <span class="muted" id="subInfo"></span>
 </div></div>
 
@@ -325,31 +373,77 @@
 <section class="view" id="view-bericht" hidden>
   <header>
     <div>
-      <div class="brand" id="brand">Weekly report</div>
+      <div class="brand" id="brand">Report</div>
       <h1 id="title">…</h1>
       <div class="range" id="range"></div>
     </div>
     <div class="row">
-      <button id="prev" title="Previous week">←</button>
-      <input type="date" id="weekPick" aria-label="Choose week">
-      <button id="next" title="Next week">→</button>
       <button id="previewBtn" class="dark">E-mail preview</button>
       <button id="sendBtn" class="primary">Send now →</button>
     </div>
   </header>
 
+  <div class="rtools">
+    <div class="seg" id="periodSeg" role="group" aria-label="Period">
+      <button data-period="week" class="on">Week</button><button data-period="month">Month</button><button data-period="custom">Custom</button>
+    </div>
+    <span id="stepPick"><button id="prev" title="Previous">←</button>
+      <input type="date" id="weekPick" aria-label="Any day in the period">
+      <button id="next" title="Next">→</button></span>
+    <span id="rangePick" hidden><input type="date" id="fromPick" aria-label="From"> – <input type="date" id="toPick" aria-label="To"></span>
+    <label title="Only projects and steps – no sales or ad figures"><input type="checkbox" id="tasksOnly"> Tasks only</label>
+  </div>
+
+  <div class="plan">
+    <section class="card" id="planCard">
+      <h2>What goes in this report</h2>
+      <p class="when" id="planWhen"></p>
+      <form id="planForm">
+        <label>Highlights <span class="hint">– one per line, shown in a box at the top (up to 6)</span><textarea name="highlights" rows="3" placeholder="e.g. Solar fence landing page is live"></textarea></label>
+        <label>Note at the top <textarea name="intro" rows="2" placeholder="Optional personal note"></textarea></label>
+        <label>Sections <span class="checks" id="planSections"></span></label>
+        <div class="row"><button class="primary">Save for this report</button><button type="button" id="planReset">Back to default</button></div>
+      </form>
+    </section>
+    <section class="card ownersonly" id="scheduleCard">
+      <h2>Schedule &amp; reminder</h2>
+      <p class="when" id="scheduleWhen"></p>
+      <details id="scheduleEdit"><summary>Change schedule, recipients or reminder</summary>
+      <form id="scheduleForm">
+        <div class="row3">
+          <label>Send <select name="frequency"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="both">Weekly + monthly</option><option value="off">Off</option></select></label>
+          <label class="wk">Day <select name="weekday"></select></label>
+          <label>At <select name="hour"></select></label>
+        </div>
+        <label class="mo">Monthly on <select name="month_day"></select></label>
+        <label>To <input name="recipients" placeholder="bm@…"></label>
+        <label>Cc <input name="cc" placeholder="optional, comma-separated"></label>
+        <label>Default sections <span class="checks" id="defSections"></span></label>
+        <label><span><input type="checkbox" name="rem_enabled"> Reminder e-mail before it goes out</span></label>
+        <div class="row3 rem">
+          <label>Days before <select name="rem_days"><option>1</option><option>2</option><option>3</option></select></label>
+          <label>At <select name="rem_hour"></select></label>
+          <label>To <input name="rem_to" placeholder="the owners"></label>
+        </div>
+        <div><button class="primary">Save schedule</button></div>
+      </form>
+      </details>
+    </section>
+  </div>
+
   <div class="errors" id="errors"></div>
+  <section class="card highlights" id="hlCard" hidden style="margin-bottom:14px"><h2>Highlights</h2><div id="hl"></div></section>
   <section class="grid kpis" id="kpis"></section>
 
-  <section class="grid two">
-    <div class="card">
+  <section class="grid two" id="salesSpend">
+    <div class="card" id="salesCard">
       <h2>Shop sales</h2>
       <div id="sales"></div>
     </div>
-    <div class="card">
+    <div class="card" id="spendCard">
       <h2>Spend</h2>
       <div id="spend"></div>
-      <details>
+      <details class="add">
         <summary>Record cost</summary>
         <form class="inline" id="costForm">
           <div class="row">
@@ -369,15 +463,21 @@
     <div id="metrics"></div>
   </section>
 
-  <section class="card" style="margin-bottom:14px">
-    <h2>Projects this week</h2>
+  <section class="grid two" id="attnUp">
+    <div class="card" id="attnCard"><h2>Needs attention</h2><div id="attn"></div></div>
+    <div class="card" id="upCard"><h2>Coming up</h2><div id="upcoming"></div></div>
+  </section>
+
+  <section class="card" style="margin-bottom:14px" id="projCard">
+    <h2 id="projTitle">Projects this week</h2>
+    <div id="projStats" class="muted" style="font-size:13px;margin:-4px 0 8px"></div>
     <div id="weekTasks"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="updatesCard">
     <h2>Updates &amp; reports</h2>
     <div id="updates"></div>
-    <details>
+    <details class="add">
       <summary>Add note</summary>
       <form class="inline" id="updateForm">
         <input name="title" placeholder="Title" required>
@@ -385,6 +485,27 @@
         <div><button class="primary">Save</button></div>
       </form>
     </details>
+  </section>
+</section>
+
+<!-- ═══════════════ People ═══════════════ -->
+<section class="view" id="view-people" hidden>
+  <header>
+    <div>
+      <div class="eyebrow">Workspace</div>
+      <h1><span class="hl">People</span> &amp; what they can do</h1>
+      <div class="range">Tick what each person may do. Changes apply at once. New people can only look until you allow more.</div>
+    </div>
+  </header>
+  <div class="errors" id="peopleErrors"></div>
+  <section class="card" style="margin-bottom:14px;overflow-x:auto"><table class="people" id="peopleTable"></table></section>
+  <section class="card howto">
+    <b>Add someone</b>
+    <ol>
+      <li>In the intranet: <i>Administration → Employees →</i> the person <i>→ Additional permissions</i> → tick <b>“Projekte &amp; Wochenberichte ansehen”</b>. (Tick “… bearbeiten” to make them an owner like you.)</li>
+      <li>They open the <b>Projects &amp; reports</b> tile once – then they appear here.</li>
+      <li>Tick what they may do. <b>Turn off</b> removes their access straight away.</li>
+    </ol>
   </section>
 </section>
 
@@ -440,10 +561,18 @@ let currency = 'EUR'
 const money = (n) => n == null ? '–' : new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(n)
 const num = (n, d = 0) => n == null ? '–' : new Intl.NumberFormat('en-GB', { maximumFractionDigits: d }).format(n)
 const dmy = (s) => s ? s.split('-').reverse().join('/') : ''
+const PREV = { week: 'previous week', month: 'previous month', custom: 'period before' }
+let prevWord = PREV.week
 const pct = (n, invert) => {
-  if (n == null) return '<span class="muted">no previous week</span>'
+  if (n == null) return `<span class="muted">no ${prevWord}</span>`
   const cls = n === 0 ? '' : (n > 0) !== Boolean(invert) ? 'up' : 'down'
-  return `<span class="${cls}">${n >= 0 ? '+' : ''}${num(n * 100)} %</span> vs. previous week`
+  return `<span class="${cls}">${n >= 0 ? '+' : ''}${num(n * 100)} %</span> vs. ${prevWord}`
+}
+/** ▲ 12 % / ▼ 5 % – green when it is good news */
+const arrow = (n, invert) => {
+  if (n == null || !isFinite(n)) return ''
+  if (n === 0) return '<span class="muted">±0 %</span>'
+  return `<span class="${(n > 0) !== Boolean(invert) ? 'up' : 'down'}" title="vs. ${prevWord}">${n > 0 ? '▲' : '▼'} ${num(Math.abs(n) * 100)} %</span>`
 }
 const SRC = { api: ['live', 'api'], shopify: ['live', 'api'], claude: ['from Claude', 'claude'], manual: ['manual', ''], web: ['manual', ''] }
 const srcTag = (s) => { const [l, c] = SRC[s] || [s, '']; return `<span class="tag ${c}">${esc(l)}</span>` }
@@ -466,6 +595,10 @@ async function api(method, path, body) {
   return json
 }
 const fail = (e) => alert(e.message)
+/** What the signed-in person may do (no intranet sign-in: password / API key → everything) */
+const can = (p) => !status?.user || (status.user.perms || []).includes(p)
+const myId = () => status?.user?.id ?? null
+const size = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${num(n / 1024)} KB` : `${num(n / 1048576, 1)} MB`
 
 function author() {
   if (status?.user?.name) return status.user.name
@@ -493,6 +626,8 @@ function showTab() {
   if (tab === 'projekte') tab = 'alle'
   if (tab === 'bericht') { tab = 'wattstone'; sub = 'bericht' }
   if (tab === 'betonzaun') tab = 'betonga'
+  if (tab === 'people') return showPeople()
+  $('view-people').hidden = true
   if (!TABS[tab]) tab = localStorage.getItem('lastTab') || 'alle'
   if (!TABS[tab]) tab = 'alle'
   localStorage.setItem('lastTab', tab)
@@ -508,14 +643,14 @@ function showTab() {
   }
   $('topbarText').innerHTML = document.body.classList.contains('readonly')
     ? `${cfg.top} – <b>read-only view</b>, always up to date`
-    : `${cfg.top} – weekly report by e-mail <b>every Monday</b>`
+    : `${cfg.top}${cfg.company && status?.reports?.[cfg.company]?.schedule ? ` – reports by e-mail: <b>${esc(status.reports[cfg.company].schedule.split(' → ')[0])}</b>` : ''}`
   // Logo: the brand's own on its tab, both small and grey on the neutral tabs
   const neutral = cfg.theme === 'neutral'
   $('wordmark').hidden = !neutral
   $('logoWs').hidden = !(neutral || tab === 'wattstone')
   $('logoBg').hidden = !(neutral || tab === 'betonga')
   for (const id of ['logoWs', 'logoBg']) $(id).classList.toggle('mini', neutral)
-  document.title = (report ? 'Weekly report' : 'Projects') + ' · ' + cfg.name
+  document.title = (report ? 'Reports' : 'Projects') + ' · ' + cfg.name
   $('view-projekte').hidden = report
   $('view-bericht').hidden = !report
   if (report) { reportCompany = cfg.company; return loadReport() }
@@ -613,7 +748,7 @@ function renderProjects() {
 function projectCard(t) {
   const p = t.progress
   const isOpen = open.has(t.id)
-  const meta = [t.owner, t.due_date && 'due ' + dmy(t.due_date), t.comment_count && `💬 ${t.comment_count}`].filter(Boolean).map(esc).join(' · ')
+  const meta = [t.owner, t.due_date && 'due ' + dmy(t.due_date), t.comment_count && `💬 ${t.comment_count}`, t.file_count && `📎 ${t.file_count}`].filter(Boolean).map(esc).join(' · ')
   return `<article class="proj ${t.status}" data-task="${t.id}" style="--c:${t.topic_color}">
     <div class="head">
       ${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span>` : ''}
@@ -627,7 +762,7 @@ function projectCard(t) {
       <span>${t.status !== 'done' && p.next_step ? 'Next: ' + esc(p.next_step) : ''}</span></div>
     ${resultBox(t)}
     <div class="cardops">
-      <button class="toggle" data-act="toggle">${isOpen ? 'Close ▲' : 'Steps & comments ▼'}</button>
+      <button class="toggle" data-act="toggle">${isOpen ? 'Close ▲' : 'Steps, comments & files ▼'}</button>
       <button class="toggle" data-act="edit" title="Rename, change description, company, topic, owner, due date">✎ Edit</button>
     </div>
     ${isOpen ? projectDetails(t) : ''}
@@ -658,7 +793,7 @@ function projectDetails(t) {
     const step = c.subtask_id && t.subtasks.find((s) => s.id === c.subtask_id)
     return `<div class="comment ${c.source === 'claude' ? 'claude' : ''}">
       <div class="who"><b>${esc(c.author || 'Unknown')}</b> · ${new Date(c.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}${step ? ` · on "${esc(step.title)}"` : ''}
-        <span class="cops"><button data-act="editcomment" data-id="${c.id}" title="Edit">✎</button><button data-act="delcomment" data-id="${c.id}" title="Delete">×</button></span></div>
+        ${can('delete') || (can('comment') && c.author_id && c.author_id === myId()) ? `<span class="cops"><button data-act="editcomment" data-id="${c.id}" title="Edit">✎</button><button data-act="delcomment" data-id="${c.id}" title="Delete">×</button></span>` : ''}</div>
       ${editing.comment === c.id
         ? `<form class="editform" data-act="savecomment" data-id="${c.id}"><textarea name="body" required>${esc(c.body)}</textarea>
             <div class="row"><button class="primary">Save</button><button type="button" data-act="canceledit">Cancel</button></div></form>`
@@ -677,6 +812,14 @@ function projectDetails(t) {
         <button class="dark">Send</button>
       </div>
     </form>
+    <div class="sect">Files</div>
+    ${(t.files || []).length ? `<ul class="files">${t.files.map((f) => `<li>
+        <span>${/^image\//.test(f.mime) ? '🖼' : f.mime === 'application/pdf' ? '📄' : '📎'}</span>
+        <a href="${BASE}api/files/${f.id}" target="_blank" rel="noopener">${esc(f.name)}</a>
+        <span class="muted">${size(f.size)} · ${esc(f.uploaded_by || 'someone')} · ${dmy(f.created_at.slice(0, 10))}</span>
+        ${can('delete') || (can('files') && f.uploader_id && f.uploader_id === myId()) ? `<button data-act="delfile" data-id="${f.id}" title="Delete file">×</button>` : ''}
+      </li>`).join('')}</ul>` : '<p class="muted" style="font-size:13px;margin:0 0 6px">No files yet.</p>'}
+    <label class="upload">📎 Attach files <span class="muted">(or drop them here, up to 20 MB)</span><input type="file" multiple data-act="upload"></label>
     <div class="projops">
       <select data-act="taskstatus" aria-label="Project status">${Object.entries(STATUS_LABEL).map(([v, l]) => `<option value="${v}" ${v === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <button data-act="deltask">Delete project</button>
@@ -728,12 +871,43 @@ $('projectList').addEventListener('click', async (e) => {
       case 'delstep': if (!confirm('Delete step?')) return; return replaceTask(await api('DELETE', `api/subtasks/${stepId}`))
       case 'delcomment': if (!confirm('Delete comment?')) return; await api('DELETE', `api/comments/${btn.dataset.id}`); return loadProjects()
       case 'edit': return openDialog(t)
+      case 'delfile': if (!confirm('Delete this file?')) return; await api('DELETE', `api/files/${btn.dataset.id}`); return loadProjects()
       case 'deltask': if (!confirm(`Delete project "${t.title}" with all its steps?`)) return; await api('DELETE', `api/tasks/${id}`); return loadProjects()
     }
   } catch (err) { fail(err) }
 })
 
+async function uploadFiles(taskId, list) {
+  if (!can('files')) return toast('You are not allowed to upload files')
+  let n = 0
+  for (const file of list) {
+    toast(`Uploading ${file.name} …`)
+    const res = await fetch(`${BASE}api/tasks/${taskId}/files`, {
+      method: 'POST', credentials: 'same-origin', body: file,
+      headers: { 'X-Filename': encodeURIComponent(file.name), 'Content-Type': 'application/octet-stream' },
+    })
+    if (!res.ok) { fail(new Error(`${file.name}: ${(await res.json().catch(() => ({}))).error || `Error ${res.status}`}`)); continue }
+    n++
+  }
+  if (n) toast(`${n} file${n === 1 ? '' : 's'} attached`)
+  await loadProjects()
+}
+$('projectList').addEventListener('dragover', (e) => {
+  const d = e.target.closest('.details'); if (!d || !can('files')) return
+  e.preventDefault(); d.classList.add('dragover')
+})
+$('projectList').addEventListener('dragleave', (e) => e.target.closest('.details')?.classList.remove('dragover'))
+$('projectList').addEventListener('drop', (e) => {
+  const d = e.target.closest('.details'); if (!d || !can('files')) return
+  e.preventDefault(); d.classList.remove('dragover')
+  uploadFiles(d.closest('[data-task]').dataset.task, [...e.dataTransfer.files])
+})
+
 $('projectList').addEventListener('change', async (e) => {
+  if (e.target.matches('input[type=file][data-act=upload]')) {
+    const files = [...e.target.files]; e.target.value = ''
+    return uploadFiles(e.target.closest('[data-task]').dataset.task, files)
+  }
   const sel = e.target.closest('select[data-act]'); if (!sel) return
   const id = sel.closest('[data-task]').dataset.task
   try {
@@ -890,95 +1064,244 @@ $('projForm').addEventListener('submit', async (e) => {
   } catch (err) { fail(err) }
 })
 
-// ═══════════════ Weekly report ═══════════════
+// ═══════════════ Reports ═══════════════
 function iso(d) { return d.toISOString().slice(0, 10) }
 function shift(dateStr, days) { const d = new Date(dateStr + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return iso(d) }
-let week = new URLSearchParams(location.search).get('week') || shift(iso(new Date()), -7)
+function shiftMonth(dateStr, n) { const [y, m] = dateStr.split('-').map(Number); return iso(new Date(Date.UTC(y, m - 1 + n, 15))) }
+const params = new URLSearchParams(location.search)
+let period = ['week', 'month', 'custom'].includes(params.get('period')) ? params.get('period') : 'week'
+let week = params.get('week') || shift(iso(new Date()), -7) // any day in the week / month shown
+let range = { from: params.get('start') || shift(iso(new Date()), -14), to: params.get('end') || iso(new Date()) }
+let tasksOnly = params.get('tasks_only') === 'true'
+let current = null // the report on screen
+let settings = null // the company's report settings
 
-function go(w) {
-  week = w
-  const u = new URL(location.href); u.searchParams.set('week', w); history.replaceState(null, '', u)
-  loadReport()
+function remember() {
+  const u = new URL(location.href)
+  for (const k of ['week', 'period', 'start', 'end', 'tasks_only']) u.searchParams.delete(k)
+  if (period !== 'week') u.searchParams.set('period', period)
+  if (period === 'custom') { u.searchParams.set('start', range.from); u.searchParams.set('end', range.to) } else u.searchParams.set('week', week)
+  if (tasksOnly) u.searchParams.set('tasks_only', 'true')
+  history.replaceState(null, '', u)
 }
-$('prev').onclick = () => go(shift(week, -7))
-$('next').onclick = () => go(shift(week, 7))
+function go(w) { week = w; remember(); loadReport() }
+function reportQuery() {
+  const q = new URLSearchParams({ company: reportCompany, period })
+  if (period === 'custom') { q.set('start', range.from); q.set('end', range.to) } else q.set('date', week)
+  if (tasksOnly) q.set('tasks_only', 'true')
+  return q
+}
+$('prev').onclick = () => go(period === 'month' ? shiftMonth(week, -1) : shift(week, -7))
+$('next').onclick = () => go(period === 'month' ? shiftMonth(week, 1) : shift(week, 7))
 $('weekPick').onchange = (e) => e.target.value && go(e.target.value)
-$('previewBtn').onclick = () => window.open(`${BASE}preview?week=${week}&company=${reportCompany}`, '_blank')
-const recipientsOf = (co) => status?.reports?.[co]?.recipients ?? []
+$('periodSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-period]'); if (!b) return
+  period = b.dataset.period
+  if (period === 'month' && week === shift(iso(new Date()), -7)) week = shiftMonth(iso(new Date()), -1) // last month
+  remember(); loadReport()
+})
+$('fromPick').onchange = $('toPick').onchange = () => {
+  if (!$('fromPick').value || !$('toPick').value) return
+  range = { from: $('fromPick').value, to: $('toPick').value }; remember(); loadReport()
+}
+$('tasksOnly').onchange = (e) => { tasksOnly = e.target.checked; remember(); loadReport() }
+$('previewBtn').onclick = () => window.open(`${BASE}preview?${reportQuery()}`, '_blank')
+const recipientsOf = (co) => (co === reportCompany && settings ? settings.recipients : status?.reports?.[co]?.recipients) ?? []
 function showRecipients() {
   const co = TABS[location.hash.slice(1).split('-')[0]]?.company
   const to = recipientsOf(co)
-  $('subInfo').innerHTML = co && to.length ? `Weekly report goes to <b>${esc(to.join(', '))}</b>` : ''
+  $('subInfo').innerHTML = co && to.length ? `Reports go to <b>${esc(to.join(', '))}</b>` : ''
 }
 $('sendBtn').onclick = async () => {
   const to = recipientsOf(reportCompany).join(', ') || 'the configured recipients'
-  if (!confirm(`${TABS[reportCompany].name}: send report ${$('title').textContent} to ${to} now?`)) return
+  if (!confirm(`${TABS[reportCompany].name}: send the report "${current?.period.label}" to ${to} now?`)) return
   $('sendBtn').disabled = true
-  try { const r = await api('POST', 'api/report/send', { week, company: reportCompany }); toast(`Sent to ${r.recipients.join(', ')}`) }
-  catch (e) { fail(e) }
+  const q = Object.fromEntries(reportQuery())
+  try {
+    const r = await api('POST', 'api/report/send', { ...q, tasks_only: tasksOnly })
+    toast(`Sent to ${r.recipients.join(', ')}`)
+  } catch (e) { fail(e) }
   finally { $('sendBtn').disabled = false }
 }
+
+// ─── What goes in this report (a plan for one week / month) ────────────────
+const checks = (el, name, all, on) => {
+  el.innerHTML = all.map((x) => `<label><input type="checkbox" name="${name}" value="${x.id}" ${on.includes(x.id) ? 'checked' : ''}> ${esc(x.label)}</label>`).join('')
+}
+const checked = (form, name) => [...form.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value)
+const emailsOf = (v) => v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)
+
+function renderPlan(r) {
+  const f = $('planForm')
+  $('planCard').hidden = period === 'custom' || !settings
+  if (period === 'custom' || !settings) return
+  const planned = r.plan
+  f.highlights.value = (r.highlights || []).join('\n')
+  f.intro.value = r.intro || ''
+  checks($('planSections'), 'sec', settings.sections_available, r.sections)
+  const next = settings.upcoming.find((u) => u.period === period && u.start === r.period.start)
+  $('planWhen').innerHTML = (next
+    ? `Goes out automatically <b>${esc(next.sends)}</b> to ${esc(settings.recipients.join(', '))}.`
+    : `${esc(r.period.label)} – not the next scheduled report; use “Send now” to send it.`) +
+    (planned ? ` <span class="tag ${planned.source === 'claude' ? 'claude' : ''}">${planned.source === 'claude' ? 'planned by Claude' : 'customised'}</span>` : '')
+}
+$('planForm').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const f = e.target
+  try {
+    await api('PUT', 'api/report-plan', {
+      company: reportCompany, period, date: current.period.start,
+      highlights: f.highlights.value.split('\n').map((x) => x.trim()).filter(Boolean),
+      intro: f.intro.value, sections: checked(f, 'sec'),
+    })
+    toast('Saved for this report'); loadReport()
+  } catch (err) { fail(err) }
+})
+$('planReset').onclick = async () => {
+  try { await api('PUT', 'api/report-plan', { company: reportCompany, period, date: current.period.start, clear: true }); toast('Back to the default'); loadReport() }
+  catch (err) { fail(err) }
+}
+
+// ─── Schedule & reminder ────────────────────────────────────────────────────
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('')
+{
+  const f = $('scheduleForm')
+  f.weekday.innerHTML = DAYS.map((d, i) => `<option value="${i + 1}">${d}</option>`).join('')
+  f.hour.innerHTML = f.rem_hour.innerHTML = hours
+  f.month_day.innerHTML = '<option value="0">the last day of the month (covers that month)</option>' +
+    Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">day ${i + 1} (covers the month before)</option>`).join('')
+}
+function scheduleVisibility() {
+  const f = $('scheduleForm'), fr = f.frequency.value
+  f.querySelector('.wk').hidden = fr === 'monthly' || fr === 'off'
+  f.querySelector('.mo').hidden = !['monthly', 'both'].includes(fr)
+  f.querySelector('.rem').hidden = !f.rem_enabled.checked
+}
+$('scheduleForm').frequency.onchange = $('scheduleForm').rem_enabled.onchange = scheduleVisibility
+function renderSchedule(s) {
+  const f = $('scheduleForm')
+  f.frequency.value = s.frequency; f.weekday.value = s.weekday; f.hour.value = s.hour; f.month_day.value = s.month_day
+  f.recipients.value = s.recipients.join(', '); f.cc.value = s.cc.join(', ')
+  checks($('defSections'), 'dsec', s.sections_available, s.sections)
+  f.rem_enabled.checked = s.reminder.enabled; f.rem_days.value = s.reminder.days_before; f.rem_hour.value = s.reminder.hour
+  f.rem_to.value = s.reminder.to.join(', ')
+  f.rem_to.placeholder = s.reminder_goes_to.length ? s.reminder_goes_to.join(', ') : 'your e-mail'
+  scheduleVisibility()
+  const weekdayHint = s.frequency !== 'monthly' && s.frequency !== 'off'
+    ? (s.weekday >= 5 ? ' The weekly e-mail covers the week that is ending.' : ' The weekly e-mail covers the week before.') : ''
+  $('scheduleWhen').innerHTML = s.frequency === 'off' ? 'Automatic e-mails are <b>off</b>.'
+    : s.upcoming.map((u) => `Next: <b>${esc(u.covers)}</b> goes out ${esc(u.sends)}` +
+        (u.reminder ? ` · reminder ${esc(u.reminder)} to ${esc(s.reminder_goes_to.join(', ') || '— nobody yet, add an address')}` : '')).join('<br>') +
+      `<br><span class="hint">${esc(weekdayHint)}</span>` + (status?.smtp ? '' : '<br><b>E-mail sending is not set up yet (SMTP).</b>')
+}
+$('scheduleForm').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const f = e.target
+  try {
+    settings = await api('PUT', `api/report-settings/${reportCompany}`, {
+      frequency: f.frequency.value, weekday: Number(f.weekday.value), hour: Number(f.hour.value), month_day: Number(f.month_day.value),
+      recipients: emailsOf(f.recipients.value), cc: emailsOf(f.cc.value), sections: checked(f, 'dsec'),
+      reminder: { enabled: f.rem_enabled.checked, days_before: Number(f.rem_days.value), hour: Number(f.rem_hour.value), to: emailsOf(f.rem_to.value) },
+    })
+    if (status?.reports?.[reportCompany]) status.reports[reportCompany].schedule = settings.schedule
+    toast('Schedule saved'); renderSchedule(settings); showRecipients(); loadReport()
+  } catch (err) { fail(err) }
+})
 
 function kpi(label, value, sub, hero) {
   return `<div class="card kpi${hero ? ' hero' : ''}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`
 }
 
 function render(r) {
+  current = r
   currency = r.currency || 'EUR'
-  $('brand').textContent = `${r.company_name} · Weekly report`
-  const [kw, yr] = r.week.label.split(' / ')
-  $('title').innerHTML = `<span class="hl">${esc(kw)}</span> / ${esc(yr ?? '')}`
-  $('range').textContent = r.week.range
-  $('weekPick').value = r.week.start
-  document.title = `${r.week.label} – Weekly report ${r.company_name}`
-  $('costForm').date.value = r.week.start
+  prevWord = PREV[r.period.kind]
+  const kind = { week: 'Weekly report', month: 'Monthly report', custom: tasksOnly ? 'Task report' : 'Report' }[r.period.kind]
+  $('brand').textContent = `${r.company_name} · ${kind}`
+  const label = r.period.label
+  $('title').innerHTML = r.period.kind === 'week' ? (([a, b]) => `<span class="hl">${esc(a)}</span> / ${esc(b ?? '')}`)(label.split(' / '))
+    : r.period.kind === 'month' ? (([m, y]) => `<span class="hl">${esc(m)}</span> ${esc(y)}`)(label.split(' '))
+    : `<span class="hl">${esc(r.period.range)}</span>`
+  $('range').textContent = r.period.kind === 'custom' ? `${r.period.days} days` : r.period.range
+  document.title = `${label} – ${kind} ${r.company_name}`
+  document.querySelectorAll('#periodSeg button').forEach((b) => b.classList.toggle('on', b.dataset.period === r.period.kind))
+  $('stepPick').hidden = r.period.kind === 'custom'
+  $('rangePick').hidden = r.period.kind !== 'custom'
+  $('weekPick').value = r.period.start
+  $('fromPick').value = range.from; $('toPick').value = range.to
+  $('tasksOnly').checked = tasksOnly
+  $('costForm').date.value = r.period.start
+  renderPlan(r)
 
+  const show = (id) => r.sections.includes(id)
   const err = $('errors')
   err.style.display = r.errors.length ? 'block' : 'none'
   err.textContent = r.errors.join(' · ')
 
+  $('hlCard').hidden = !show('highlights') || !(r.highlights.length || r.intro)
+  $('hl').innerHTML = (r.intro ? `<p class="intro">${esc(r.intro)}</p>` : '') +
+    (r.highlights.length ? `<ul>${r.highlights.map((h) => `<li>${esc(h)}</li>`).join('')}</ul>` : '')
+
   const s = r.sales
+  $('kpis').hidden = !show('kpis')
   $('kpis').innerHTML =
     kpi('Shop revenue', s ? money(s.revenue) : '–', s ? pct(r.change.revenue) : 'Shopify not connected', true) +
     kpi('Orders', s ? num(s.orders) : '–', s ? pct(r.change.orders) : '') +
     kpi('Total spend', money(r.spend.total), pct(r.change.spend, true)) +
-    kpi('ROAS', r.kpis.roas == null ? '–' : num(r.kpis.roas, 2) + '×', 'Revenue ÷ ad spend')
+    kpi('ROAS', r.kpis.roas == null ? '–' : num(r.kpis.roas, 2) + '×', r.change.roas == null ? 'Revenue ÷ ad spend' : pct(r.change.roas))
 
+  $('salesCard').hidden = !show('sales')
+  $('spendCard').hidden = !show('spend')
+  $('salesSpend').hidden = !show('sales') && !show('spend')
   $('sales').innerHTML = s ? `<table>
       <tr><td>Orders ${srcTag(s.source)}</td><td class="n">${num(s.orders)}</td></tr>
       <tr><td>Revenue <span class="muted">(gross incl. shipping, less refunds)</span></td><td class="n">${money(s.revenue)}</td></tr>
       <tr><td>Average order value</td><td class="n">${money(s.aov)}</td></tr>
       <tr><td>of which via the configurator</td><td class="n">${num(s.configuratorOrders)} · ${money(s.configuratorRevenue)}</td></tr>
       <tr><td>Ad spend per order</td><td class="n">${money(r.kpis.cost_per_order)}</td></tr>
-      <tr><td class="muted">Previous week</td><td class="n muted">${num(r.previous.orders)} · ${money(r.previous.revenue)}</td></tr>
+      <tr><td class="muted">${esc(prevWord[0].toUpperCase() + prevWord.slice(1))}</td><td class="n muted">${num(r.previous.orders)} · ${money(r.previous.revenue)}</td></tr>
     </table>`
     : '<p class="muted">No sales data. Connect Shopify (see README) or let Claude report the figures.</p>'
 
-  const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.spend)}</td></tr>`)
+  const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.spend)} ${arrow(c.change, true)}</td></tr>`)
     .concat(r.spend.costs.map((c) => `<tr><td>${esc(c.category)} ${c.note ? `<span class="muted">${esc(c.note)}</span>` : ''} ${srcTag(c.source)}
       <button data-del-cost="${c.id}" title="Delete">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
   $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Cost</th></tr></thead>
-      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${money(r.spend.total)}</td></tr></tfoot></table>`
-    : '<p class="muted">No spend recorded for this week yet.</p>'
+      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${money(r.spend.total)} ${arrow(r.change.spend, true)}</td></tr></tfoot></table>`
+    : '<p class="muted">No spend recorded for this period yet.</p>'
 
   const metrics = Object.entries(r.metrics || {})
-  $('metricsCard').hidden = !metrics.length
+  $('metricsCard').hidden = !show('metrics') || !metrics.length
   $('metrics').innerHTML = `<table>${metrics.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(typeof v === 'number' ? num(v, 2) : v)}</td></tr>`).join('')}</table>`
 
+  const late = (t) => t.status === 'blocked' ? `<span class="st blocked">Blocked</span>${t.last_note ? ` <span class="muted">${esc(t.last_note)}</span>` : ''}` : dueBadge(t)
+  $('attnCard').hidden = !show('attention'); $('upCard').hidden = !show('upcoming')
+  $('attnUp').hidden = !show('attention') && !show('upcoming')
+  $('attn').innerHTML = r.tasks.attention.length ? `<table>${r.tasks.attention.map((t) => `<tr><td><b>${esc(t.title)}</b><div style="font-size:12px">${late(t)}</div></td></tr>`).join('')}</table>`
+    : '<p class="muted">Nothing blocked or overdue. 👍</p>'
+  $('upcoming').innerHTML = r.tasks.upcoming.length ? `<table>${r.tasks.upcoming.map((t) => `<tr><td><b>${esc(t.title)}</b>${t.progress.next_step ? `<div class="muted" style="font-size:12px">Next: ${esc(t.progress.next_step)}</div>` : ''}</td><td class="n">${dmy(t.due_date)}</td></tr>`).join('')}</table>`
+    : '<p class="muted">Nothing due in the next two weeks.</p>'
+
+  $('projCard').hidden = !show('projects')
+  $('projTitle').textContent = { week: 'Projects this week', month: 'Projects this month', custom: 'Projects in this period' }[r.period.kind]
+  $('projStats').innerHTML = `<b>${r.tasks.steps_done}</b> steps done ${arrow(r.change.steps_done)} · <b>${r.tasks.done.length}</b> projects finished ${arrow(r.change.projects_done)}` +
+    (r.tasks.created ? ` · <b>${r.tasks.created}</b> new` : '') + (r.tasks.comments ? ` · <b>${r.tasks.comments}</b> comments` : '')
   const wt = [...r.tasks.done, ...r.tasks.in_progress, ...r.tasks.blocked]
   $('weekTasks').innerHTML = wt.length ? `<table>${wt.map((t) => `<tr style="--c:${t.topic_color}">
       <td>${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span> ` : ''}<b>${esc(t.title)}</b>
-        <div class="muted" style="font-size:12px"><span class="tdot"></span>${esc(t.topic_label || 'No topic')}</div>
-        ${t.steps_done_this_week.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_this_week.map(esc).join(', ')}</div>` : ''}</td>
+        <div class="muted" style="font-size:12px"><span class="tdot"></span>${esc(t.topic_label || 'No topic')}${t.comment_count_in_period ? ` · 💬 ${t.comment_count_in_period}` : ''}</div>
+        ${t.steps_done_in_period.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_in_period.map(esc).join(', ')}</div>` : ''}</td>
       <td style="width:34%"><div class="bar" style="margin:6px 0 2px"><i style="width:${t.progress.percent}%"></i></div>
         <div class="muted" style="font-size:12px">${t.progress.percent} % · ${STATUS_LABEL[t.status]}</div></td></tr>`).join('')}</table>`
     : '<p class="muted">No active projects.</p>'
 
+  $('updatesCard').hidden = !show('updates')
   $('updates').innerHTML = r.updates.length ? r.updates.map((u) => `<div class="update ${u.source === 'claude' ? 'claude' : ''}">
       <div class="t">${esc(u.title)} ${srcTag(u.source)}</div>
       ${u.body ? `<div class="b">${esc(u.body)}</div>` : ''}
       <div class="meta">${new Date(u.created_at).toLocaleString('en-GB')} · <button data-del-update="${u.id}">Delete</button></div>
-    </div>`).join('') : '<p class="muted">No updates this week.</p>'
+    </div>`).join('') : '<p class="muted">No updates in this period.</p>'
 }
 
 $('view-bericht').addEventListener('click', async (e) => {
@@ -998,14 +1321,72 @@ function formHandler(id, path, transform) {
   })
 }
 formHandler('costForm', 'api/costs', (d) => ({ ...d, company: reportCompany, amount: Number(d.amount) }))
-formHandler('updateForm', 'api/updates', (d) => ({ ...d, company: reportCompany, period_start: week }))
+formHandler('updateForm', 'api/updates', (d) => ({ ...d, company: reportCompany, period_start: current?.period.start ?? week }))
 
 async function loadReport() {
   document.body.classList.add('loading')
-  try { render(await api('GET', `api/report?week=${week}&company=${reportCompany}`)) }
+  try {
+    const [r, st] = await Promise.all([api('GET', `api/report?${reportQuery()}`), api('GET', `api/report-settings/${reportCompany}`).catch(() => null)])
+    settings = st
+    if (st) renderSchedule(st)
+    $('scheduleCard').hidden = !st
+    render(r)
+    showRecipients()
+  }
   catch (e) { $('errors').style.display = 'block'; $('errors').textContent = e.message }
   finally { document.body.classList.remove('loading') }
 }
+
+// ═══════════════ People ═══════════════
+let people = null
+async function showPeople() {
+  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === 'people'))
+  document.body.dataset.theme = 'neutral'
+  $('subnav').hidden = true
+  for (const v of ['view-projekte', 'view-bericht']) $(v).hidden = true
+  $('view-people').hidden = false
+  document.title = 'People · Projects & reports'
+  try {
+    people = await api('GET', 'api/people')
+    $('peopleErrors').style.display = 'none'
+    renderPeople()
+  } catch (e) { $('peopleErrors').style.display = 'block'; $('peopleErrors').textContent = e.message }
+}
+function renderPeople() {
+  const { perms, people: list } = people
+  const seen = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  $('peopleTable').innerHTML = `<thead><tr><th>Person</th>${perms.map((x) => `<th class="p" title="${esc(x.label)}">${esc(x.short)}</th>`).join('')}<th class="p">Access</th></tr></thead>
+    <tbody>${list.length ? list.map((p) => `<tr data-person="${esc(p.id)}" class="${p.blocked ? 'blocked' : ''}">
+      <td><b>${esc(p.name || p.email || p.id)}</b> <span class="role">${p.owner ? 'Owner' : 'Member'}</span>
+        <div class="muted" style="font-size:12px">${esc(p.email)}${p.email ? ' · ' : ''}last here ${seen(p.last_seen)}</div></td>
+      ${perms.map((x) => `<td class="p"><input type="checkbox" data-perm="${x.id}" title="${esc(x.label)}" aria-label="${esc(x.label)} – ${esc(p.name)}"
+        ${p.perms.includes(x.id) ? 'checked' : ''} ${p.owner ? 'disabled' : ''}></td>`).join('')}
+      <td class="p keep">${p.owner ? '<span class="muted" title="Owners are set in the intranet">always</span>'
+        : `<button data-block="${p.blocked ? 0 : 1}">${p.blocked ? 'Turn on' : 'Turn off'}</button>`}</td>
+    </tr>`).join('') : `<tr><td colspan="${perms.length + 2}" class="muted">Nobody has opened the workspace from the intranet yet.</td></tr>`}</tbody>`
+}
+$('peopleTable').addEventListener('change', async (e) => {
+  const box = e.target.closest('input[data-perm]'); if (!box) return
+  const row = box.closest('[data-person]')
+  const perms = [...row.querySelectorAll('input[data-perm]:checked')].map((i) => i.dataset.perm)
+  try {
+    const p = await api('PUT', `api/people/${encodeURIComponent(row.dataset.person)}`, { perms })
+    people.people = people.people.map((x) => x.id === p.id ? p : x)
+    toast(`${p.name}: saved`)
+  } catch (err) { fail(err); renderPeople() }
+})
+$('peopleTable').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-block]'); if (!b) return
+  const row = b.closest('[data-person]')
+  const blocked = b.dataset.block === '1'
+  const name = people.people.find((x) => x.id === row.dataset.person)?.name
+  if (blocked && !confirm(`Turn off access for ${name}? They are signed out straight away.`)) return
+  try {
+    const p = await api('PUT', `api/people/${encodeURIComponent(row.dataset.person)}`, { blocked })
+    people.people = people.people.map((x) => x.id === p.id ? p : x)
+    renderPeople(); toast(blocked ? `${p.name} can no longer open the workspace` : `${p.name} has access again`)
+  } catch (err) { fail(err) }
+})
 
 // ─── Start ──────────────────────────────────────────────────────────────────
 Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s]) => {
@@ -1013,8 +1394,10 @@ Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s
   status = s
   if (s.user) {
     $('whoami').hidden = false
-    $('whoami').innerHTML = `${esc(s.user.name)}${s.user.role === 'view' ? ' (viewer)' : ''} · <a href="logout">Sign out</a>`
+    const viewer = s.user.role !== 'owner' && !s.user.perms.length
+    $('whoami').innerHTML = `${esc(s.user.name)}${s.user.role === 'owner' ? ' (owner)' : viewer ? ' (viewer)' : ''} · <a href="logout">Sign out</a>`
   }
+  $('peopleTab').hidden = !s.user || !can('people')
   showRecipients()
   $('fCompany').innerHTML = cat.companies.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')
   $('fTopic').innerHTML = '<option value="">– choose topic –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
@@ -1022,11 +1405,10 @@ Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s
   claudeReady = s.breakdown
   $('claudeBtn').disabled = !claudeReady
   $('claudeHint').textContent = claudeReady ? '' : 'Claude button: set ANTHROPIC_API_KEY. Through the Claude connector, Claude breaks tasks down anyway.'
-  const days = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  const targets = Object.values(s.reports).filter((r) => r.recipients.length)
-  $('statusLine').innerHTML = (s.smtp && targets.length
-    ? `Sent automatically every ${days[s.schedule.weekday]} at ${s.schedule.hour}:00 – ${targets.map((r) => `${esc(r.name)} to ${esc(r.recipients.join(', '))}`).join(' · ')}. `
-    : 'Automatic sending not set up (SMTP / recipients missing). ') +
+  const scheduled = Object.values(s.reports).filter((r) => r.schedule && r.schedule !== 'off')
+  $('statusLine').innerHTML = (s.smtp && scheduled.length
+    ? `Reports by e-mail – ${scheduled.map((r) => `${esc(r.name)}: ${esc(r.schedule)}`).join(' · ')}. `
+    : s.smtp ? '' : 'Automatic e-mails not set up yet (SMTP missing). ') +
     (s.mcpUrl ? `Claude connector: <code>${esc(s.mcpUrl)}</code>` : '') +
     (s.viewUrl ? ` · Read-only link for your boss: <code>${esc(s.viewUrl)}</code>` : '')
   if (!$('view-projekte').hidden) renderProjects()

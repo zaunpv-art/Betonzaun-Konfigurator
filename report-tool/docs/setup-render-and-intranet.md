@@ -64,18 +64,33 @@ Both sides now share the same secret, so the intranet can tell your workspace wh
 
 ## Sharing with other people
 
-In the intranet's admin tab **Mitarbeiter**, open that person and tick:
+**Step 1 – let them in (intranet).** In the intranet's admin tab **Mitarbeiter**, open that person and tick **Projekte & Wochenberichte ansehen**. (Ticking **… bearbeiten** too makes them an *owner* like you: they can do everything and manage people.)
 
-| They should… | Tick |
+**Step 2 – they open the tile once.** Then they show up on the **People** page of your workspace.
+
+**Step 3 – choose what they can do (your workspace → People).** Tick per person:
+
+| Tick | They can… |
 |---|---|
-| look at everything, but change nothing (e.g. the boss) | **Projekte & Wochenberichte ansehen** |
-| also add and edit projects and comments | **ansehen** + **bearbeiten** |
+| Comment | write comments (and edit / delete their own) |
+| Create | create new projects |
+| Edit | change projects, add steps, tick steps off |
+| Files | upload files to projects (and delete their own) |
+| Delete | delete projects, steps and other people's comments or files |
+| Reports | send reports, change the schedule, plan what goes in, add figures and costs |
 
-To take access away, untick it again. It applies from their next click on the tile, and an open window stops working within 12 hours.
+With nothing ticked they can only look. Changes apply straight away. **Turn off** on the People page removes their access at once, even if their window is open.
 
 Good to know:
-- **Fabian**, as main admin ("Master-Admin"), automatically has every permission, so he can always open it.
-- The **comments** in your workspace automatically show the name of whoever wrote them.
+- **Fabian**, as main admin ("Master-Admin"), automatically has every permission, so he is always an owner.
+- Comments and files automatically show the name of whoever added them.
+
+## Reports by e-mail
+
+In your workspace: company tab → **Reports**.
+- **Schedule & reminder:** weekly, monthly or both; the day and the time; who gets it; which parts are in it by default; and a reminder e-mail to you a day (or more) before, listing what is still missing. A weekly report on Friday–Sunday covers the week that is ending; Monday–Thursday covers the week before.
+- **What goes in this report:** highlights at the top, a short note and which parts – for the next report only. Claude can fill this in for you ("put the new landing page in this week's highlights").
+- **Week / Month / Custom** shows any period; **Tasks only** gives just the work done (projects and steps) for any dates you choose. **Send now** e-mails what you see.
 
 ---
 

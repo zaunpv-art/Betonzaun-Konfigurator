@@ -10,12 +10,12 @@ import { getDb } from './db.js'
 import { InputError } from './errors.js'
 
 export const PERMS = [
-  { id: 'comment', label: 'Write comments' },
-  { id: 'create', label: 'Create projects' },
-  { id: 'edit', label: 'Edit projects and tick off steps' },
-  { id: 'files', label: 'Upload files' },
-  { id: 'delete', label: 'Delete projects, steps and other people\'s comments or files' },
-  { id: 'report', label: 'Reports: send, schedule, plan, add figures and costs' },
+  { id: 'comment', short: 'Comment', label: 'Write comments' },
+  { id: 'create', short: 'Create', label: 'Create projects' },
+  { id: 'edit', short: 'Edit', label: 'Edit projects and tick off steps' },
+  { id: 'files', short: 'Files', label: 'Upload files' },
+  { id: 'delete', short: 'Delete', label: 'Delete projects, steps and other people\'s comments or files' },
+  { id: 'report', short: 'Reports', label: 'Reports: send, schedule, plan, add figures and costs' },
 ]
 export const PERM_IDS = PERMS.map((p) => p.id)
 /** Owners, the API key, the dashboard password and Claude can do everything */

@@ -20,7 +20,7 @@ import { InputError } from './service.js'
 import { emailLogo, renderHtml, reportOpts, sendReport } from './email.js'
 import * as reportAdmin from './report-admin.js'
 import { SECTIONS } from './settings.js'
-import { startScheduler } from './scheduler.js'
+import { describeSchedule, startScheduler } from './scheduler.js'
 import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
 import { breakdownAvailable, breakdownTask } from './breakdown.js'
@@ -275,7 +275,10 @@ async function route(req, res) {
   if (m === 'GET' && p === '/api/reports') return send(res, 200, service.sentReports())
   if (m === 'GET' && p === '/api/status') {
     return send(res, 200, {
-      reports: Object.fromEntries(Object.entries(config.reports).map(([id, r]) => [id, { name: r.name, recipients: r.recipients, cc: r.cc }])),
+      reports: Object.fromEntries(Object.entries(config.reports).map(([id, r]) => {
+        const st = reportAdmin.getReportSettings(id)
+        return [id, { name: r.name, recipients: st.recipients, cc: st.cc, schedule: describeSchedule(id) }]
+      })),
       schedule: config.schedule, timeZone: config.timeZone,
       smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`, breakdown: breakdownAvailable(),
       viewUrl: config.viewToken ? `${config.publicUrl}/view/${config.viewToken}/` : null,
@@ -309,7 +312,7 @@ async function route(req, res) {
     const bytes = await readRaw(req, files.MAX_SIZE)
     return send(res, 201, files.addFile(taskFiles[1], {
       name: req.headers['x-filename'], bytes, source: src,
-      uploadedBy: session?.name ?? (src === 'claude' ? 'Claude' : ''), uploaderId: session?.id ?? '',
+      uploadedBy: session?.name ?? (src === 'claude' ? 'Claude' : src === 'api' ? 'API' : 'Dashboard'), uploaderId: session?.id ?? '',
     }))
   }
   const fileId = p.match(/^\/api\/files\/(\d+)$/)
