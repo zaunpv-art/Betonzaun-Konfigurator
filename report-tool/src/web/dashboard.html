@@ -360,6 +360,14 @@
         <option value="in_progress">In progress only</option>
         <option value="open">Planned only</option>
       </select>
+      <select id="groupBy" aria-label="Group by">
+        <option value="topic">Group by kind of work</option>
+        <option value="status">Group by status</option>
+        <option value="due">Group by due date</option>
+        <option value="company">Group by company</option>
+        <option value="owner">Group by person</option>
+        <option value="none">No groups</option>
+      </select>
     </div>
   </div>
   <div class="chips" id="chips"></div>
@@ -667,6 +675,7 @@ let catalog = { companies: [], topics: [], templates: [] }
 let tasks = []
 const open = new Set(JSON.parse(sessionStorage.getItem('openProjects') || '[]'))
 const filters = { company: '', status: 'active', q: '', topic: '' }
+let groupBy = localStorage.getItem('groupBy') || 'topic'
 const saveOpen = () => sessionStorage.setItem('openProjects', JSON.stringify([...open]))
 
 async function loadProjects() {
@@ -725,24 +734,49 @@ function renderProjects() {
     $('projectList').innerHTML = `<div class="empty card">${tasks.length ? 'No projects for this filter.' : 'No projects yet. Create one – or tell Claude what you are working on.'}</div>`
     return
   }
-  // Group by topic, in catalog order; unknown topics after, "no topic" last
-  const order = catalog.topics.map((t) => t.id)
+  // Group by kind of work (topic, in catalog order, with its colour), status, due date, company or person
+  const G = GROUPS[groupBy] || GROUPS.topic
   const groups = new Map()
   for (const t of list) {
-    const key = t.topic || ''
+    const key = G.key(t)
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(t)
   }
-  const keys = [...groups.keys()].sort((a, b) => {
-    const ia = a ? (order.indexOf(a) + 1 || 900) : 999, ib = b ? (order.indexOf(b) + 1 || 900) : 999
-    return ia - ib
-  })
+  const keys = [...groups.keys()].sort((a, b) => G.order(a) - G.order(b) || String(a).localeCompare(String(b)))
+  for (const items of groups.values()) items.sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
   $('projectList').innerHTML = keys.map((k) => {
     const items = groups.get(k)
-    const label = items[0].topic_label || 'No topic'
-    return `<div class="tgroup" style="--c:${items[0].topic_color}"><div class="topic"><h2><span>${esc(label)}</span></h2><span class="muted">${items.length}</span></div>
+    return `<div class="tgroup" style="--c:${G.color(k, items)}"><div class="topic"><h2><span>${esc(G.label(k, items))}</span></h2><span class="muted">${items.length}</span></div>
       <div class="projects">${items.map(projectCard).join('')}</div></div>`
   }).join('')
+}
+
+const STATUS_COLOR = { blocked: '#d64242', in_progress: '#2f6fde', open: '#9aa0a6', done: '#279a4b' }
+const dueGroup = (t) => t.status === 'done' ? 'done' : !t.due_date ? 'none' : t.due_in_days < 0 ? 'late' : t.due_in_days <= 7 ? 'week' : t.due_in_days <= 31 ? 'month' : 'later'
+const DUE = { late: ['Overdue', '#d64242'], week: ['Due within 7 days', '#e8a317'], month: ['Due within a month', '#2f6fde'], later: ['Later', '#9aa0a6'], none: ['No due date', '#c4c7cc'], done: ['Done', '#279a4b'] }
+const GROUPS = {
+  topic: {
+    key: (t) => t.topic || '',
+    order: (k) => k ? (catalog.topics.findIndex((x) => x.id === k) + 1 || 900) : 999,
+    label: (k, items) => items[0].topic_label || 'No topic',
+    color: (k, items) => items[0].topic_color,
+  },
+  status: {
+    key: (t) => t.status,
+    order: (k) => ['blocked', 'in_progress', 'open', 'done'].indexOf(k),
+    label: (k) => STATUS_LABEL[k], color: (k) => STATUS_COLOR[k],
+  },
+  due: {
+    key: dueGroup, order: (k) => Object.keys(DUE).indexOf(k), label: (k) => DUE[k][0], color: (k) => DUE[k][1],
+  },
+  company: {
+    key: (t) => t.company || '', order: (k) => ['wattstone', 'betonga', 'beide', ''].indexOf(k),
+    label: (k, items) => items[0].company_label || 'No company', color: (k) => ({ wattstone: '#ffd400', betonga: '#e91e8c', beide: '#24272b' })[k] || '#c4c7cc',
+  },
+  owner: {
+    key: (t) => t.owner || '', order: (k) => (k ? 0 : 1), label: (k) => k || 'Nobody yet', color: () => '#9aa0a6',
+  },
+  none: { key: () => '', order: () => 0, label: () => 'All projects', color: () => '#c4c7cc' },
 }
 
 function projectCard(t) {
@@ -949,6 +983,8 @@ $('legend').addEventListener('click', (e) => {
   filters.topic = filters.topic === b.dataset.topic ? '' : b.dataset.topic; renderProjects()
 })
 $('statusFilter').onchange = (e) => { filters.status = e.target.value; renderProjects() }
+$('groupBy').value = groupBy
+$('groupBy').onchange = (e) => { groupBy = e.target.value; localStorage.setItem('groupBy', groupBy); renderProjects() }
 $('chips').addEventListener('click', (e) => {
   const b = e.target.closest('[data-chip]'); if (!b) return
   filters.status = filters.status === b.dataset.chip ? 'active' : b.dataset.chip
@@ -1288,13 +1324,20 @@ function render(r) {
   $('projStats').innerHTML = `<b>${r.tasks.steps_done}</b> steps done ${arrow(r.change.steps_done)} · <b>${r.tasks.done.length}</b> projects finished ${arrow(r.change.projects_done)}` +
     (r.tasks.created ? ` · <b>${r.tasks.created}</b> new` : '') + (r.tasks.comments ? ` · <b>${r.tasks.comments}</b> comments` : '')
   const wt = [...r.tasks.done, ...r.tasks.in_progress, ...r.tasks.blocked]
-  $('weekTasks').innerHTML = wt.length ? `<table>${wt.map((t) => `<tr style="--c:${t.topic_color}">
+  // Grouped by kind of work, like the board
+  const kinds = new Map()
+  for (const t of wt) { const k = t.topic || ''; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(t) }
+  const korder = (k) => k ? (catalog.topics.findIndex((x) => x.id === k) + 1 || 900) : 999
+  $('weekTasks').innerHTML = wt.length ? [...kinds.keys()].sort((a, b) => korder(a) - korder(b)).map((k) => {
+    const items = kinds.get(k)
+    return `<div class="topic" style="--c:${items[0].topic_color};margin:14px 0 4px"><h2 style="font-size:15px"><span>${esc(items[0].topic_label || 'No topic')}</span></h2><span class="muted">${items.length}</span></div>
+    <table>${items.map((t) => `<tr style="--c:${t.topic_color}">
       <td>${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span> ` : ''}<b>${esc(t.title)}</b>
-        <div class="muted" style="font-size:12px"><span class="tdot"></span>${esc(t.topic_label || 'No topic')}${t.comment_count_in_period ? ` · 💬 ${t.comment_count_in_period}` : ''}</div>
+        ${t.comment_count_in_period ? `<div class="muted" style="font-size:12px">💬 ${t.comment_count_in_period} comment${t.comment_count_in_period === 1 ? '' : 's'}</div>` : ''}
         ${t.steps_done_in_period.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_in_period.map(esc).join(', ')}</div>` : ''}</td>
       <td style="width:34%"><div class="bar" style="margin:6px 0 2px"><i style="width:${t.progress.percent}%"></i></div>
         <div class="muted" style="font-size:12px">${t.progress.percent} % · ${STATUS_LABEL[t.status]}</div></td></tr>`).join('')}</table>`
-    : '<p class="muted">No active projects.</p>'
+  }).join('') : '<p class="muted">No active projects.</p>'
 
   $('updatesCard').hidden = !show('updates')
   $('updates').innerHTML = r.updates.length ? r.updates.map((u) => `<div class="update ${u.source === 'claude' ? 'claude' : ''}">
