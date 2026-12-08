@@ -1,54 +1,114 @@
-# Request: API token for the Wattstone Intranet
+# Intranet: API token for the report tool, step by step
 
-**To:** Fabian
-**About:** connecting the weekly report tool and Claude to the intranet's tasks
+**For:** Fabian
+**Goal:** the weekly report tool and Claude can read and update intranet **tasks** with a token instead of a browser login. Nothing else in the intranet becomes reachable with it.
+**Time needed:** about 30–60 minutes.
 
-## What this is for
+---
 
-I track my marketing and web work for Wattstone and Betonga, and Claude helps with it. A small report tool then e-mails a weekly summary to bm@wattstone.de and bm@betonga.de with progress, results, ad spend and shop sales.
+## Step 1 – Create a bot user
 
-I'd like those tasks to live in the intranet, not in a separate app. For that, the tool and Claude need a way to call the intranet's existing tasks API without a browser login.
+1. Log in to the intranet as admin and go to **Users**.
+2. Create a user called **Report Bot**. Any e-mail works, e.g. `report-bot@wattstone.de`; it never logs in.
+3. Give it only the task permissions: view, create and edit tasks, comment, and assign if needed. Give it nothing for leave, complaints, users or inventory.
+4. Note the bot's **user id**, from the DB or the URL of its user page.
 
-## The smallest change that would do it
+## Step 2 – Generate the token
 
-The idea is to accept an API token on the existing `/api/tasks` routes, in addition to the session cookie. No new endpoints are needed.
-
-1. **A service user,** for example "Report Bot", with only the permissions it needs: read, create and update tasks, and comment on them.
-2. **A token for that user,** sent as `Authorization: Bearer <token>`.
-   - Store only a hash of it, e.g. SHA-256, in the DB or an env var on Render.
-   - Make it revocable: deleting or rotating the token cuts access straight away.
-   - It's fine if only an admin can create it. A single token is enough.
-3. **Token handling in the auth check:** wherever the API currently resolves the logged-in user from the cookie, also accept the bearer token and resolve it to the service user.
-   - Restrict it to `/api/tasks/**`, so the token can't reach leave, complaints, users and so on.
-   - Rate limiting or logging that "Report Bot did X" would be a nice extra.
-
-## What the tool would call
-
-These are the routes the intranet frontend already uses:
-
-| Call | Used for |
-|---|---|
-| `GET /api/tasks?scope=all&…` (status, q, page) | weekly report: open, in progress and done tasks |
-| `GET /api/tasks/:id` | one task with its comments |
-| `POST /api/tasks` | Claude creates a task (title, description, priority, dueDate, assigneeIds) |
-| update route for `/api/tasks/:id` (status, description, due date…) | Claude marks steps done or adds results |
-| comment route for a task | Claude posts progress notes |
-| `POST /api/tasks/bulk` | not needed |
-
-The tool would never delete tasks.
-
-## Questions for you
-
-1. Is there a field to mark the company? I report separately for **Wattstone GmbH** and **Betonga GmbH**. A tag, label or category would do, otherwise I'd use a title prefix like `[BG]`.
-2. Can tasks have sub-steps or a checklist? My projects have ordered steps, and the progress bar comes from them. If not, I'd keep the steps in the description.
-3. What are the exact update and comment routes and payloads? Is `version` required for updates (optimistic locking)?
-
-## How to test once it's live
+Run this on your own computer:
 
 ```bash
-curl -H "Authorization: Bearer <token>" "https://wattstone-intranet-beta.onrender.com/api/tasks?scope=all"
+openssl rand -hex 32
 ```
 
-This should return the task list as JSON instead of `401 Nicht angemeldet`.
+This is the **token**. Keep it safe, because you'll hand it over in step 8.
 
-Please send the token to me privately, not in a group chat or by e-mail. I'll put it into Claude's secure credential form, and Claude never sees the value itself.
+Then make its hash:
+
+```bash
+echo -n "PASTE_TOKEN_HERE" | shasum -a 256      # macOS
+echo -n "PASTE_TOKEN_HERE" | sha256sum          # Linux
+```
+
+Copy the 64-character hex string. Only the **hash** goes on the server, never the token itself.
+
+## Step 3 – Add two env vars on Render
+
+Render dashboard → the `wattstone-intranet-beta` service → **Environment** → add:
+
+| Key | Value |
+|---|---|
+| `REPORT_BOT_TOKEN_SHA256` | the hash from step 2 |
+| `REPORT_BOT_USER_ID` | the bot's user id from step 1 |
+
+## Step 4 – Add a helper file
+
+Create `lib/report-bot.ts`, or put it wherever your auth helpers live:
+
+```ts
+import { createHash, timingSafeEqual } from "node:crypto";
+import { headers } from "next/headers";
+
+/** True when the request carries the Report Bot's bearer token. */
+export async function isReportBot(): Promise<boolean> {
+  const expected = process.env.REPORT_BOT_TOKEN_SHA256;
+  if (!expected) return false;                       // feature off when not configured
+  const auth = (await headers()).get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const got = createHash("sha256").update(auth.slice(7).trim()).digest();
+  const want = Buffer.from(expected, "hex");
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+```
+
+On an older Next.js where `headers()` isn't async, drop the `await`.
+
+## Step 5 – Use it in the task routes only
+
+In **every route file under `app/api/tasks/`** (e.g. `route.ts`, `[id]/route.ts`, `[id]/comments/…`), find the line that gets the logged-in user. It probably looks something like `const user = await requireUser()` / `getSessionUser()`. Change it to:
+
+```ts
+import { isReportBot } from "@/lib/report-bot";
+
+const user = (await isReportBot())
+  ? await getUserById(process.env.REPORT_BOT_USER_ID!)   // your existing "load user by id" function
+  : await requireUser();                                 // existing cookie login, unchanged
+```
+
+Make sure the bot user goes through the **same permission checks** as a normal user, so it only gets what you gave it in step 1.
+
+Do **not** change the shared auth helper itself. That way the token only works on `/api/tasks/**`, and every other route keeps answering `401` to it.
+
+## Step 6 – CSRF / origin check (only if you have one)
+
+If POST/PATCH/PUT requests check the `Origin` header or a CSRF token, skip that check when `isReportBot()` is true. A server-to-server call has no browser origin, and a bearer token isn't vulnerable to CSRF.
+
+## Step 7 – Deploy and test
+
+Deploy, then run:
+
+```bash
+URL=https://wattstone-intranet-beta.onrender.com
+TOKEN=the_token_from_step_2
+
+curl -i "$URL/api/tasks?scope=all" -H "Authorization: Bearer $TOKEN"   # expect 200 + JSON
+curl -i "$URL/api/tasks?scope=all"                                      # expect 401
+curl -i "$URL/api/tasks?scope=all" -H "Authorization: Bearer wrong"     # expect 401
+curl -i "$URL/api/leave"           -H "Authorization: Bearer $TOKEN"    # expect 401 (not allowed)
+```
+
+Then check that normal browser login still works.
+
+## Step 8 – Hand over the token
+
+Send the token to me privately, e.g. in a password manager share or a direct message, not a group chat. I'll enter it in Claude's secure credential form, and nobody sees it after that.
+
+**To revoke access later:** delete `REPORT_BOT_TOKEN_SHA256` on Render, or replace it with a new hash, and redeploy. The old token stops working straight away.
+
+---
+
+## Three quick questions (a one-line answer each is enough)
+
+1. **Company:** is there a field, tag or category to mark a task as **Wattstone GmbH** or **Betonga GmbH**? If not, I'll prefix titles with `[WS]` / `[BG]`.
+2. **Sub-steps:** can a task have a checklist or sub-tasks? My progress bars use them. If not, I'll keep the steps in the description.
+3. **Routes:** what are the exact routes and bodies for *updating* a task and *posting a comment*? Is the `version` field required on updates?
