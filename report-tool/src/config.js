@@ -20,6 +20,7 @@ export const config = {
   // On Render, RENDER_EXTERNAL_URL is set automatically
   publicUrl: env('PUBLIC_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:8787')).replace(/\/$/, ''),
   dbPath:    env('DB_PATH', path.join(ROOT, 'data', 'report.sqlite')),
+  filesDir:  env('FILES_DIR'), // project files; default: "files" next to the database
   timeZone:  env('TIMEZONE', 'Europe/Berlin'),
   currency:  env('CURRENCY', 'EUR'),
 

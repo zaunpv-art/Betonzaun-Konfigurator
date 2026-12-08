@@ -63,8 +63,10 @@ function decorate(task, { full = false } = {}) {
     last_note: lastNote?.note ?? '',
     ...dueInfo(task),
     comment_count: db.prepare('SELECT COUNT(*) AS n FROM comments WHERE task_id = ?').get(task.id).n,
+    file_count: db.prepare('SELECT COUNT(*) AS n FROM files WHERE task_id = ?').get(task.id).n,
   }
   if (full) {
+    out.files = db.prepare('SELECT id, name, mime, size, uploaded_by, uploader_id, source, created_at FROM files WHERE task_id = ? ORDER BY id').all(task.id)
     out.comments = db.prepare('SELECT * FROM comments WHERE task_id = ? ORDER BY id').all(task.id)
     out.events = db.prepare('SELECT * FROM task_events WHERE task_id = ? ORDER BY id DESC LIMIT 50').all(task.id)
   }

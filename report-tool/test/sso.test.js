@@ -65,7 +65,8 @@ test('owner (reports.manage) can edit, comments carry their name', async () => {
 
   const status = await (await get('/api/status', { Cookie: cookie })).json()
   assert.equal(status.user.name, 'Kate')
-  assert.equal(status.user.role, 'edit')
+  assert.equal(status.user.role, 'owner')
+  assert.ok(status.user.perms.includes('people'))
 
   const created = await fetch(base + '/api/tasks', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'New landing page', company: 'wattstone' }) })
   assert.equal(created.status, 201)
@@ -78,14 +79,14 @@ test('owner (reports.manage) can edit, comments carry their name', async () => {
   assert.equal(cross.status, 403)
 })
 
-test('people with reports.view see everything but cannot change anything', async () => {
+test('new members (reports.view) see everything but cannot change anything', async () => {
   const { cookie } = await signIn('boss-ticket')
   const page = await (await get('/', { Cookie: cookie })).text()
-  assert.match(page, /class="readonly"/)
+  assert.match(page, /<body data-theme="neutral" class="member readonly">/)
   const tasks = await get('/api/tasks', { Cookie: cookie })
   assert.equal(tasks.status, 200)
   assert.ok((await tasks.json()).length >= 1)
-  assert.equal((await (await get('/api/status', { Cookie: cookie })).json()).user.role, 'view')
+  assert.equal((await (await get('/api/status', { Cookie: cookie })).json()).user.role, 'member')
   const write = await fetch(base + '/api/tasks', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'x' }) })
   assert.equal(write.status, 403)
 })
@@ -109,4 +110,65 @@ test('sign out clears the session and goes back to the intranet', async () => {
   assert.equal(res.status, 302)
   assert.equal(res.headers.get('location'), process.env.INTRANET_URL)
   assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
+})
+
+test('owner sets what each member may do; files and comments follow the rules', async () => {
+  const owner = (await signIn('owner-ticket')).cookie
+  const boss = (await signIn('boss-ticket')).cookie
+  const json = { 'Content-Type': 'application/json' }
+  const call = (cookie, method, path, body, headers = json) =>
+    fetch(base + path, { method, headers: { Cookie: cookie, ...headers }, body: body === undefined ? undefined : (Buffer.isBuffer(body) ? body : JSON.stringify(body)) })
+
+  // Only owners see and manage people
+  assert.equal((await call(boss, 'GET', '/api/people')).status, 403)
+  const list = await (await call(owner, 'GET', '/api/people')).json()
+  assert.deepEqual(list.people.map((p) => [p.name, p.owner, p.perms.length]), [['Kate', true, 7], ['Boss', false, 0]])
+  assert.equal((await call(owner, 'PUT', '/api/people/u1', { perms: [] })).status, 400) // owners: in the intranet
+  assert.equal((await call(owner, 'PUT', '/api/people/u2', { perms: ['nope'] })).status, 400)
+
+  const task = await (await call(owner, 'POST', '/api/tasks', { title: 'Brochure', company: 'betonga' })).json()
+  assert.equal((await call(boss, 'POST', `/api/tasks/${task.id}/comments`, { body: 'hi' })).status, 403)
+
+  // Let the boss comment and upload, nothing else
+  const p = await (await call(owner, 'PUT', '/api/people/u2', { perms: ['files', 'comment'] })).json()
+  assert.deepEqual(p.perms, ['comment', 'files'])
+  const page = await (await get('/', { Cookie: boss })).text()
+  assert.match(page, /class="member can-comment can-files"/)
+  const c = await (await call(boss, 'POST', `/api/tasks/${task.id}/comments`, { body: 'Looks good' })).json()
+  assert.equal(c.author, 'Boss')
+  assert.equal((await call(boss, 'PATCH', `/api/comments/${c.id}`, { body: 'Looks great' })).status, 200) // own comment
+  const kateComment = await (await call(owner, 'POST', `/api/tasks/${task.id}/comments`, { body: 'Thanks' })).json()
+  assert.equal((await call(boss, 'DELETE', `/api/comments/${kateComment.id}`)).status, 403) // someone else's
+  assert.equal((await call(boss, 'PATCH', `/api/tasks/${task.id}`, { title: 'x' })).status, 403)
+  assert.equal((await call(boss, 'POST', '/api/tasks', { title: 'x' })).status, 403)
+  assert.equal((await call(boss, 'PUT', '/api/report-settings/betonga', { hour: 9 })).status, 403)
+
+  // Files
+  const pdf = Buffer.from('%PDF-1.4 test')
+  const up = await call(boss, 'POST', `/api/tasks/${task.id}/files`, pdf, { 'X-Filename': encodeURIComponent('Entwurf Broschüre.pdf') })
+  assert.equal(up.status, 201)
+  const file = await up.json()
+  assert.equal(file.name, 'Entwurf Broschüre.pdf')
+  assert.equal(file.uploaded_by, 'Boss')
+  const dl = await call(owner, 'GET', `/api/files/${file.id}`)
+  assert.equal(dl.headers.get('content-type'), 'application/pdf')
+  assert.match(dl.headers.get('content-disposition'), /inline; filename\*=UTF-8''Entwurf%20Brosch%C3%BCre\.pdf/)
+  assert.equal(Buffer.from(await dl.arrayBuffer()).toString(), '%PDF-1.4 test')
+  const html = await call(owner, 'POST', `/api/tasks/${task.id}/files`, Buffer.from('<script>'), { 'X-Filename': 'x.html' })
+  assert.equal(html.status, 400)
+  const ownerFile = await (await call(owner, 'POST', `/api/tasks/${task.id}/files`, Buffer.from('a,b'), { 'X-Filename': 'figures.csv' })).json()
+  const csv = await call(boss, 'GET', `/api/files/${ownerFile.id}`)
+  assert.match(csv.headers.get('content-disposition'), /^attachment/)
+  assert.match(csv.headers.get('content-security-policy'), /sandbox/)
+  assert.equal((await call(boss, 'DELETE', `/api/files/${ownerFile.id}`)).status, 403)
+  assert.equal((await call(boss, 'DELETE', `/api/files/${file.id}`)).status, 200)
+  const full = await (await call(owner, 'GET', `/api/tasks/${task.id}`)).json()
+  assert.deepEqual(full.files.map((f) => f.name), ['figures.csv'])
+
+  // Blocking takes effect at once, also for an open session
+  await call(owner, 'PUT', '/api/people/u2', { blocked: true })
+  assert.equal((await call(boss, 'GET', '/api/tasks')).status, 403)
+  assert.equal((await signIn('boss-ticket')).res.status, 403)
+  await call(owner, 'PUT', '/api/people/u2', { blocked: false, perms: [] })
+  assert.equal((await call(owner, 'DELETE', `/api/tasks/${task.id}`)).status, 200)
 })

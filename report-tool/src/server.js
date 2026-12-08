@@ -25,6 +25,8 @@ import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
 import { breakdownAvailable, breakdownTask } from './breakdown.js'
 import { exchangeTicket, launchUrl, makeSession, readSession, sameOrigin, sessionCookie, ssoConfigured } from './sso.js'
+import { ALL, listPeople, permsFor, recordSignIn, updatePerson } from './people.js'
+import * as files from './files.js'
 
 const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url), 'utf8')
 // Public: the logo has to load without a login (e-mail clients, login prompt)
@@ -108,6 +110,71 @@ async function handleMcp(req, res, body) {
 const ID = /^\/api\/(tasks|updates|costs|subtasks|comments)\/(\d+)$/
 const SUB = /^\/api\/tasks\/(\d+)\/(subtasks|comments)$/
 
+const PERM_TEXT = {
+  comment: 'write comments', create: 'create projects', edit: 'edit projects', files: 'upload files',
+  delete: 'delete', report: 'manage reports', people: 'manage people',
+}
+
+/**
+ * The permission a signed-in member needs for a request (null: anyone who may open the workspace).
+ * Own comments and files only need comment / files; other people's need delete.
+ * Anything not listed is for owners only.
+ */
+function required(m, p, session) {
+  if (m === 'GET' || m === 'HEAD') return p.startsWith('/api/people') ? 'people' : null
+  if (p === '/api/tasks' || p === '/api/breakdown') return 'create'
+  if (/^\/api\/tasks\/\d+\/comments$/.test(p)) return 'comment'
+  if (/^\/api\/tasks\/\d+\/files$/.test(p)) return 'files'
+  if (/^\/api\/tasks\/\d+\/subtasks$/.test(p)) return 'edit'
+  if (/^\/api\/(tasks|subtasks)\/\d+$/.test(p)) return m === 'DELETE' ? 'delete' : 'edit'
+  const comment = p.match(/^\/api\/comments\/(\d+)$/)
+  if (comment) {
+    const c = getDb().prepare('SELECT author_id FROM comments WHERE id = ?').get(Number(comment[1]))
+    return c && c.author_id === session.id ? 'comment' : 'delete'
+  }
+  const file = p.match(/^\/api\/files\/(\d+)$/)
+  if (file) {
+    const f = getDb().prepare('SELECT uploader_id FROM files WHERE id = ?').get(Number(file[1]))
+    return f && f.uploader_id === session.id ? 'files' : 'delete'
+  }
+  if (p.startsWith('/api/report') || /^\/api\/(updates|costs)(\/|$)/.test(p)) return 'report'
+  return 'people'
+}
+
+/** The dashboard with the person's permissions as classes, so it hides what they cannot do */
+function dashboardFor(session, perms) {
+  if (!session) return DASHBOARD
+  const cls = [session.role === 'owner' ? 'owner' : 'member', ...perms.map((x) => `can-${x}`)]
+  if (!perms.length) cls.push('readonly')
+  return DASHBOARD.replace('<body data-theme="neutral">', `<body data-theme="neutral" class="${cls.join(' ')}">`)
+}
+
+async function readRaw(req, max) {
+  if (Number(req.headers['content-length'] || 0) > max) throw new InputError('Files can be at most 20 MB')
+  let size = 0
+  const chunks = []
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > max) throw new InputError('Files can be at most 20 MB')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+function sendFile(res, id) {
+  const { file, bytes, inline } = files.readFile(id)
+  res.writeHead(200, {
+    'Content-Type': file.mime,
+    'Content-Length': bytes.length,
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    // PDFs open in the browser's own viewer, which a sandbox would break; everything else is sandboxed
+    ...(file.mime === 'application/pdf' ? {} : { 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" }),
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-store',
+  })
+  res.end(bytes)
+}
+
 async function route(req, res) {
   const url = new URL(req.url, 'http://x')
   const p = url.pathname.replace(/\/$/, '') || '/'
@@ -133,6 +200,10 @@ async function route(req, res) {
   if (callback && req.method === 'GET') {
     try {
       const user = await exchangeTicket(q.ticket)
+      const person = recordSignIn({ ...user, owner: user.role === 'owner' })
+      if (person.blocked && !person.owner) {
+        return send(res, 403, page('No access', 'The owner of this workspace has turned off your access. Ask them to turn it on again on the People page.'), 'text/html; charset=utf-8')
+      }
       res.writeHead(302, { Location: '/', 'Set-Cookie': sessionCookie(makeSession(user)), 'Cache-Control': 'no-store' })
       return res.end()
     } catch (e) {
@@ -153,11 +224,18 @@ async function route(req, res) {
   }
 
   const session = readSession(req.headers.cookie)
-  if (session?.role === 'view') {
-    if (req.method !== 'GET') return send(res, 403, { error: 'You can view this workspace but not change it' })
-    return routeReadOnly(p, q, res, session)
+  // What this person may do; API key, dashboard password, proxy and Claude: everything
+  const perms = session ? permsFor(session) : ALL
+  if (session && !perms) {
+    res.setHeader('Set-Cookie', sessionCookie('', 0))
+    return p === '/' ? send(res, 403, page('No access', 'The owner of this workspace has turned off your access.'), 'text/html; charset=utf-8')
+      : send(res, 403, { error: 'Your access to this workspace was turned off' })
   }
   if (session && req.method !== 'GET' && !sameOrigin(req)) return send(res, 403, { error: 'Cross-site request blocked' })
+  if (session) {
+    const need = required(req.method, p, session)
+    if (need && !perms.includes(need)) return send(res, 403, { error: `You are not allowed to do this (${PERM_TEXT[need]}). Ask the owner of the workspace.` })
+  }
 
   const auth = session ? { ok: true, source: 'web' } : authenticate(req)
   if (!auth.ok && ssoConfigured() && req.method === 'GET' && p === '/' && !req.headers.authorization) {
@@ -171,7 +249,7 @@ async function route(req, res) {
   const src = auth.source
   const m = req.method
 
-  if (m === 'GET' && (p === '/' || p === '/embed')) return send(res, 200, DASHBOARD, 'text/html; charset=utf-8')
+  if (m === 'GET' && (p === '/' || p === '/embed')) return send(res, 200, dashboardFor(session, perms), 'text/html; charset=utf-8')
   if (m === 'GET' && p === '/preview') {
     const report = await reportFromQuery(q, q.company || 'wattstone')
     return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
@@ -201,7 +279,7 @@ async function route(req, res) {
       schedule: config.schedule, timeZone: config.timeZone,
       smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`, breakdown: breakdownAvailable(),
       viewUrl: config.viewToken ? `${config.publicUrl}/view/${config.viewToken}/` : null,
-      user: session,
+      user: session && { ...session, perms },
     })
   }
   if (m === 'GET' && p === '/api/catalog') return send(res, 200, service.catalog())
@@ -218,6 +296,25 @@ async function route(req, res) {
     }))
   }
   if (m === 'POST' && p === '/api/tasks') return send(res, 201, service.createTask(await readBody(req), src))
+
+  // People and what they may do (owners only, checked above)
+  if (m === 'GET' && p === '/api/people') return send(res, 200, listPeople())
+  const person = p.match(/^\/api\/people\/([^/]+)$/)
+  if (person && m === 'PUT') return send(res, 200, updatePerson(decodeURIComponent(person[1]), await readBody(req)))
+
+  // Files on projects: the body is the file itself, its name in X-Filename
+  const taskFiles = p.match(/^\/api\/tasks\/(\d+)\/files$/)
+  if (taskFiles && m === 'GET') return send(res, 200, files.listFiles(service.getTask(taskFiles[1]).id))
+  if (taskFiles && m === 'POST') {
+    const bytes = await readRaw(req, files.MAX_SIZE)
+    return send(res, 201, files.addFile(taskFiles[1], {
+      name: req.headers['x-filename'], bytes, source: src,
+      uploadedBy: session?.name ?? (src === 'claude' ? 'Claude' : ''), uploaderId: session?.id ?? '',
+    }))
+  }
+  const fileId = p.match(/^\/api\/files\/(\d+)$/)
+  if (fileId && m === 'GET') return sendFile(res, fileId[1])
+  if (fileId && m === 'DELETE') return send(res, 200, files.deleteFile(fileId[1]))
   if (m === 'GET' && p === '/api/updates') return send(res, 200, service.listUpdates({ week: q.week, company: q.company }))
   if (m === 'POST' && p === '/api/updates') return send(res, 201, service.addUpdate(await readBody(req), src))
   if (m === 'GET' && p === '/api/costs') return send(res, 200, service.listCosts({ week: q.week, company: q.company }))
@@ -228,7 +325,7 @@ async function route(req, res) {
     const [, id, kind] = sub
     const body = await readBody(req)
     if (kind === 'subtasks') return send(res, 201, service.addSubtasks(id, body.subtasks ?? (body.title ? [body] : []), { position: body.position, source: src }))
-    return send(res, 201, service.addComment(id, session ? { ...body, author: session.name } : body, src))
+    return send(res, 201, service.addComment(id, session ? { ...body, author: session.name, author_id: session.id } : body, src))
   }
 
   const idm = p.match(ID)
@@ -240,7 +337,7 @@ async function route(req, res) {
     if (kind === 'comments' && m === 'PATCH') return send(res, 200, service.updateComment(id, await readBody(req)))
     if (m === 'DELETE') {
       const del = {
-        tasks: service.deleteTask, updates: service.deleteUpdate, costs: service.deleteCost,
+        tasks: (x) => { service.getTask(x); files.deleteTaskFiles(x); return service.deleteTask(x) }, updates: service.deleteUpdate, costs: service.deleteCost,
         subtasks: (x) => service.deleteSubtask(x, src), comments: service.deleteComment,
       }[kind]
       return send(res, 200, del(id))
@@ -269,6 +366,8 @@ async function routeReadOnly(p, q, res, session = null) {
   }
   if (p === '/api/report') return send(res, 200, await reportFromQuery(q))
   if (p === '/api/sections') return send(res, 200, SECTIONS)
+  const fileId = p.match(/^\/api\/files\/(\d+)$/)
+  if (fileId) return sendFile(res, fileId[1])
   if (p === '/api/catalog') return send(res, 200, service.catalog())
   if (p === '/api/tasks') return send(res, 200, service.listTasks({ company: q.company, withComments: q.comments === 'true' }))
   if (p === '/api/status') {

@@ -5,9 +5,10 @@
  * This server exchanges the one-time ticket with the intranet (POST /api/sso/exchange,
  * audience "reports", secret INTRANET_SSO_SECRET) and gets the person back with their
  * permissions:
- *   reports.manage → can edit        reports.view → read-only
- * Who may see the workspace is managed in the intranet: give someone the permission there.
- * The session is a signed cookie (12 h); nothing about the person is stored here.
+ *   reports.manage → owner (can do everything, manages people)
+ *   reports.view   → member (what they may do is set on the People page, src/people.js)
+ * Who may open the workspace is managed in the intranet: give someone the permission there.
+ * The session is a signed cookie (12 h); permissions are looked up on every request.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { config } from './config.js'
@@ -24,6 +25,8 @@ function secret() {
 }
 const sign = (data) => createHmac('sha256', secret()).update(data).digest('base64url')
 
+const ROLES = { owner: 'owner', member: 'member', edit: 'owner', view: 'member' } // edit/view: sessions from before
+
 export function makeSession({ id, name, role }, now = Date.now()) {
   const data = Buffer.from(JSON.stringify({ id, name, role, exp: Math.floor(now / 1000) + MAX_AGE })).toString('base64url')
   return `${data}.${sign(data)}`
@@ -39,8 +42,8 @@ export function readSession(cookieHeader, now = Date.now()) {
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null
   try {
     const s = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'))
-    if (!s.exp || s.exp * 1000 < now || !['edit', 'view'].includes(s.role)) return null
-    return { id: String(s.id), name: String(s.name || ''), role: s.role }
+    if (!s.exp || s.exp * 1000 < now || !ROLES[s.role]) return null
+    return { id: String(s.id), name: String(s.name || ''), role: ROLES[s.role] }
   } catch { return null }
 }
 
@@ -49,7 +52,7 @@ export function sessionCookie(value, maxAge = MAX_AGE) {
   return `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`
 }
 
-/** Exchanges the intranet's one-time ticket. → { id, name, role } or throws { status, message } */
+/** Exchanges the intranet's one-time ticket. → { id, name, email, role } or throws { status, message } */
 export async function exchangeTicket(ticket, fetchImpl = fetch) {
   if (!ssoConfigured()) throw Object.assign(new Error('Intranet sign-in is not set up'), { status: 404 })
   if (!ticket || ticket.length > 200) throw Object.assign(new Error('Missing ticket'), { status: 400 })
@@ -65,7 +68,10 @@ export async function exchangeTicket(ticket, fetchImpl = fetch) {
   if (!perms.includes('reports.view') && !perms.includes('reports.manage')) {
     throw Object.assign(new Error('You have no access to this workspace. Ask the owner to share it with you in the intranet.'), { status: 403 })
   }
-  return { id: user.subject, name: user.displayName || user.email || '', role: perms.includes('reports.manage') ? 'edit' : 'view' }
+  return {
+    id: String(user.subject), name: user.displayName || user.email || '', email: user.email || '',
+    role: perms.includes('reports.manage') ? 'owner' : 'member',
+  }
 }
 
 /** Blocks cross-site writes with a session cookie (defence in depth besides SameSite=Lax). */
