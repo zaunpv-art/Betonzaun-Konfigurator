@@ -264,10 +264,12 @@
   .helpers .hint { flex-basis: 100%; }
   .hint { font-size: 12px; color: var(--muted); }
   dialog .df { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: var(--bg); }
+  #whoami { margin-left: 14px; opacity: .85 }
+  #whoami a { color: inherit }
 </style>
 </head>
 <body data-theme="neutral">
-<div class="topbar"><span class="badge">Internal</span><span id="topbarText"></span></div>
+<div class="topbar"><span class="badge">Internal</span><span id="topbarText"></span><span id="whoami" hidden></span></div>
 <div class="nav"><div class="in">
   <div class="logos">
     <span class="wordmark" id="wordmark">All companies<small>Wattstone GmbH · Betonga GmbH</small></span>
@@ -466,6 +468,7 @@ async function api(method, path, body) {
 const fail = (e) => alert(e.message)
 
 function author() {
+  if (status?.user?.name) return status.user.name
   let name = localStorage.getItem('reportAuthor')
   if (!name) {
     name = (prompt('Your name (for comments):') || '').trim()
@@ -1008,6 +1011,10 @@ async function loadReport() {
 Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s]) => {
   catalog = cat
   status = s
+  if (s.user) {
+    $('whoami').hidden = false
+    $('whoami').innerHTML = `${esc(s.user.name)}${s.user.role === 'view' ? ' (viewer)' : ''} · <a href="logout">Sign out</a>`
+  }
   showRecipients()
   $('fCompany').innerHTML = cat.companies.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')
   $('fTopic').innerHTML = '<option value="">– choose topic –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')

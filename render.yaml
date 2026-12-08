@@ -1,0 +1,48 @@
+# Render Blueprint for the report tool ("Projects & reports").
+# Render → New → Blueprint → this repository. Values marked sync: false are asked for in the dashboard.
+services:
+  - type: web
+    name: wattstone-reports
+    runtime: node
+    plan: starter            # needs a paid plan: free instances have no disk, so the data would be lost
+    region: frankfurt
+    rootDir: report-tool
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: report-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: DB_PATH
+        value: /var/data/report.sqlite
+      - key: TIMEZONE
+        value: Europe/Berlin
+      # Sign-in through the intranet tile
+      - key: INTRANET_URL
+        value: https://wattstone-intranet-beta.onrender.com
+      - key: INTRANET_SSO_SECRET   # copy this value into the intranet as SSO_REPORTS_SECRET
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      # For Claude and scripts (Bearer token / Claude connector)
+      - key: REPORT_API_KEY
+        generateValue: true
+      # Weekly e-mail
+      - key: WATTSTONE_REPORT_RECIPIENTS
+        value: bm@wattstone.de
+      - key: BETONGA_REPORT_RECIPIENTS
+        value: bm@betonga.de
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

@@ -98,8 +98,16 @@ refunds); test and cancelled orders are excluded. ROAS = revenue ÷ ad spend.
 
 ## Putting it into Fabian's intranet
 
-The intranet's code/stack is not in this repository, so the tool runs as its own
-service and is plugged in one of these ways (pick what fits the intranet):
+**Set up: a tile "Projects & reports" in the Wattstone Intranet with single sign-on.**
+Step by step: [docs/setup-render-and-intranet.md](docs/setup-render-and-intranet.md).
+
+- The tool runs as its own Render service (`render.yaml` in the repository root, with a disk for the data).
+- The intranet tile signs people in (`INTRANET_URL`, `INTRANET_SSO_SECRET` = the intranet's `SSO_REPORTS_SECRET`).
+- Who sees the workspace is set per person in the intranet: **reports.manage** edits, **reports.view** is read-only.
+  Comments carry the signed-in name.
+- Without a session, `/` redirects to the intranet tile. Scripts and Claude keep using `REPORT_API_KEY`.
+
+Other ways to plug it in:
 
 1. **Link / iframe (simplest).** Run it (e.g. `docker build -t report . && docker run -p 8787:8787 -v report-data:/data --env-file .env report`)
    and add a menu entry pointing to it. `/embed` is the same dashboard without

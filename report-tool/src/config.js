@@ -17,7 +17,8 @@ const env = (key, fallback = '') => (process.env[key] ?? fallback).trim()
 
 export const config = {
   port:      Number(env('PORT', '8787')),
-  publicUrl: env('PUBLIC_URL', 'http://localhost:8787').replace(/\/$/, ''),
+  // On Render, RENDER_EXTERNAL_URL is set automatically
+  publicUrl: env('PUBLIC_URL', env('RENDER_EXTERNAL_URL', 'http://localhost:8787')).replace(/\/$/, ''),
   dbPath:    env('DB_PATH', path.join(ROOT, 'data', 'report.sqlite')),
   timeZone:  env('TIMEZONE', 'Europe/Berlin'),
   currency:  env('CURRENCY', 'EUR'),
@@ -30,6 +31,12 @@ export const config = {
   trustProxyAuth: env('TRUST_PROXY_AUTH') === 'true',
   // Read-only link for the boss: <PUBLIC_URL>/view/<VIEW_TOKEN>/ – no login, can't change anything
   viewToken: env('VIEW_TOKEN'),
+  // Sign-in through the intranet tile "Projects & reports" (see src/sso.js)
+  intranet: {
+    url:           env('INTRANET_URL').replace(/\/$/, ''),   // e.g. https://wattstone-intranet-beta.onrender.com
+    ssoSecret:     env('INTRANET_SSO_SECRET'),              // same value as SSO_REPORTS_SECRET in the intranet
+    sessionSecret: env('SESSION_SECRET'),                   // optional; derived from the SSO secret otherwise
+  },
 
   // Weekly e-mail
   schedule: {

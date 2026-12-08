@@ -7,6 +7,7 @@
  *   • TRUST_PROXY_AUTH=true      – the intranet's proxy already logged the
  *                                  user in; dashboard and API are open to it
  *   • /mcp/<REPORT_API_KEY>      – for Claude connectors that cannot send a header
+ *   • Intranet tile (SSO)        – reports.manage edits, reports.view reads (src/sso.js)
  * Without any of these configured, only requests from this machine are served.
  */
 import http from 'node:http'
@@ -21,6 +22,7 @@ import { startScheduler } from './scheduler.js'
 import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
 import { breakdownAvailable, breakdownTask } from './breakdown.js'
+import { exchangeTicket, launchUrl, makeSession, readSession, sameOrigin, sessionCookie, ssoConfigured } from './sso.js'
 
 const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url), 'utf8')
 // Public: the logo has to load without a login (e-mail clients, login prompt)
@@ -115,6 +117,22 @@ async function route(req, res) {
     return routeReadOnly(view[2].replace(/\/$/, '') || '/', q, res)
   }
 
+  // Sign-in from the intranet tile
+  const callback = p.match(/^\/api\/auth\/(wattstone|betonga)\/callback$/)
+  if (callback && req.method === 'GET') {
+    try {
+      const user = await exchangeTicket(q.ticket)
+      res.writeHead(302, { Location: '/', 'Set-Cookie': sessionCookie(makeSession(user)), 'Cache-Control': 'no-store' })
+      return res.end()
+    } catch (e) {
+      return send(res, e.status || 502, page('Sign-in failed', e.status ? e.message : 'The intranet could not be reached. Please try again.'), 'text/html; charset=utf-8')
+    }
+  }
+  if (p === '/logout') {
+    res.writeHead(302, { Location: ssoConfigured() ? config.intranet.url : '/', 'Set-Cookie': sessionCookie('', 0) })
+    return res.end()
+  }
+
   const mcpMatch = p.match(/^\/mcp(?:\/([^/]+))?$/)
   if (mcpMatch) {
     const auth = authenticate(req, { mcp: true, mcpPathKey: mcpMatch[1] })
@@ -123,7 +141,18 @@ async function route(req, res) {
     return handleMcp(req, res, await readBody(req))
   }
 
-  const auth = authenticate(req)
+  const session = readSession(req.headers.cookie)
+  if (session?.role === 'view') {
+    if (req.method !== 'GET') return send(res, 403, { error: 'You can view this workspace but not change it' })
+    return routeReadOnly(p, q, res, session)
+  }
+  if (session && req.method !== 'GET' && !sameOrigin(req)) return send(res, 403, { error: 'Cross-site request blocked' })
+
+  const auth = session ? { ok: true, source: 'web' } : authenticate(req)
+  if (!auth.ok && ssoConfigured() && req.method === 'GET' && p === '/' && !req.headers.authorization) {
+    res.writeHead(302, { Location: launchUrl() })
+    return res.end()
+  }
   if (!auth.ok) {
     res.setHeader('WWW-Authenticate', 'Basic realm="Report", charset="UTF-8"')
     return send(res, 401, { error: 'Unauthorized' })
@@ -152,6 +181,7 @@ async function route(req, res) {
       schedule: config.schedule, timeZone: config.timeZone,
       smtp: Boolean(config.smtp.host), mcpUrl: `${config.publicUrl}/mcp`, breakdown: breakdownAvailable(),
       viewUrl: config.viewToken ? `${config.publicUrl}/view/${config.viewToken}/` : null,
+      user: session,
     })
   }
   if (m === 'GET' && p === '/api/catalog') return send(res, 200, service.catalog())
@@ -178,7 +208,7 @@ async function route(req, res) {
     const [, id, kind] = sub
     const body = await readBody(req)
     if (kind === 'subtasks') return send(res, 201, service.addSubtasks(id, body.subtasks ?? (body.title ? [body] : []), { position: body.position, source: src }))
-    return send(res, 201, service.addComment(id, body, src))
+    return send(res, 201, service.addComment(id, session ? { ...body, author: session.name } : body, src))
   }
 
   const idm = p.match(ID)
@@ -199,9 +229,15 @@ async function route(req, res) {
   return send(res, 404, { error: 'Not found' })
 }
 
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+function page(title, text) {
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+<body style="font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#1b1b1b"><h1 style="font-size:1.3rem">${esc(title)}</h1><p>${esc(text)}</p>${ssoConfigured() ? `<p><a href="${esc(config.intranet.url)}">Back to the intranet</a></p>` : ''}</body>`
+}
+
 const READONLY_DASHBOARD = DASHBOARD.replace('<body data-theme="neutral">', '<body data-theme="neutral" class="readonly">')
 
-async function routeReadOnly(p, q, res) {
+async function routeReadOnly(p, q, res, session = null) {
   if (ASSETS[p]) {
     res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
     return res.end(ASSETS[p])
@@ -216,7 +252,7 @@ async function routeReadOnly(p, q, res) {
   if (p === '/api/tasks') return send(res, 200, service.listTasks({ company: q.company, withComments: q.comments === 'true' }))
   if (p === '/api/status') {
     return send(res, 200, {
-      readOnly: true, schedule: config.schedule, smtp: Boolean(config.smtp.host), breakdown: false,
+      readOnly: true, user: session, schedule: config.schedule, smtp: Boolean(config.smtp.host), breakdown: false,
       reports: Object.fromEntries(Object.entries(config.reports).map(([id, r]) => [id, { name: r.name, recipients: r.recipients, cc: [] }])),
     })
   }
