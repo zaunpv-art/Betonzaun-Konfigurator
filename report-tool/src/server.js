@@ -17,7 +17,9 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { config } from './config.js'
 import * as service from './service.js'
 import { InputError } from './service.js'
-import { emailLogo, renderHtml, sendReport } from './email.js'
+import { emailLogo, renderHtml, reportOpts, sendReport } from './email.js'
+import * as reportAdmin from './report-admin.js'
+import { SECTIONS } from './settings.js'
 import { startScheduler } from './scheduler.js'
 import { createMcpServer } from './mcp/tools.js'
 import { getDb } from './db.js'
@@ -33,7 +35,16 @@ const ASSETS = {
   '/logo-betonga-light.png': readFileSync(new URL('./web/logo-betonga-light.png', import.meta.url)),
   '/logo-betonga.svg': readFileSync(new URL('./web/logo-betonga.svg', import.meta.url)),
 }
-const backend = { ...service, sendReport }
+const backend = { ...service, ...reportAdmin, sendReport }
+
+/** Report options from a query string: period, date|week, start, end, sections (comma list), tasks_only */
+const reportQuery = (q) => ({
+  ...reportOpts({ period: q.period, start: q.start, end: q.end, tasks_only: q.tasks_only === 'true' || q.tasks_only === '1' }),
+  sections: q.sections ? q.sections.split(',').filter(Boolean) : undefined,
+})
+const reportFromQuery = (q, company = q.company) => service.buildReport(q.date ?? q.week, company, reportQuery(q))
+
+const isEmailList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.includes('@'))
 
 const safeEqual = (a, b) => {
   const x = Buffer.from(String(a)); const y = Buffer.from(String(b))
@@ -162,18 +173,27 @@ async function route(req, res) {
 
   if (m === 'GET' && (p === '/' || p === '/embed')) return send(res, 200, DASHBOARD, 'text/html; charset=utf-8')
   if (m === 'GET' && p === '/preview') {
-    const report = await service.buildReport(q.week, q.company || 'wattstone')
+    const report = await reportFromQuery(q, q.company || 'wattstone')
     return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
   }
 
-  if (m === 'GET' && p === '/api/report') return send(res, 200, await service.buildReport(q.week, q.company))
-  if (m === 'POST' && p === '/api/report/send') {
-    const body = await readBody(req)
-    if (body.to !== undefined && !(Array.isArray(body.to) && body.to.every((x) => typeof x === 'string' && x.includes('@')))) {
-      throw new InputError('to must be a list of e-mail addresses')
-    }
-    return send(res, 200, await sendReport({ company: body.company, week: body.week, to: body.to }))
+  if (m === 'GET' && p === '/api/report') return send(res, 200, await reportFromQuery(q))
+  if (m === 'GET' && p === '/api/sections') return send(res, 200, SECTIONS)
+  if (m === 'POST' && p === '/api/report/build') {
+    // Like GET /api/report, with highlights, intro and task_ids that don't fit a query string (used by the stdio bridge)
+    const { company, date, week, from, to, start, end, ...o } = await readBody(req)
+    return send(res, 200, await service.buildReport(date ?? week, company, { ...o, from: from ?? start, to: to ?? end }))
   }
+  if (m === 'POST' && p === '/api/report/send') {
+    const { company, week, date, to, ...rest } = await readBody(req)
+    if (to !== undefined && !isEmailList(to)) throw new InputError('to must be a list of e-mail addresses')
+    return send(res, 200, await sendReport({ ...rest, company, date: date ?? week, to, kind: 'manual' }))
+  }
+  const rs = p.match(/^\/api\/report-settings\/([a-z]+)$/)
+  if (rs && m === 'GET') return send(res, 200, reportAdmin.getReportSettings(rs[1]))
+  if (rs && m === 'PUT') return send(res, 200, reportAdmin.updateReportSettings(rs[1], await readBody(req)))
+  if (m === 'GET' && p === '/api/report-plan') return send(res, 200, reportAdmin.getReportPlan({ company: q.company, period: q.period, date: q.date }))
+  if (m === 'PUT' && p === '/api/report-plan') return send(res, 200, reportAdmin.planReport(await readBody(req), src))
   if (m === 'GET' && p === '/api/reports') return send(res, 200, service.sentReports())
   if (m === 'GET' && p === '/api/status') {
     return send(res, 200, {
@@ -244,10 +264,11 @@ async function routeReadOnly(p, q, res, session = null) {
   }
   if (p === '/') return send(res, 200, READONLY_DASHBOARD, 'text/html; charset=utf-8')
   if (p === '/preview') {
-    const report = await service.buildReport(q.week, q.company || 'wattstone')
+    const report = await reportFromQuery(q, q.company || 'wattstone')
     return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
   }
-  if (p === '/api/report') return send(res, 200, await service.buildReport(q.week, q.company))
+  if (p === '/api/report') return send(res, 200, await reportFromQuery(q))
+  if (p === '/api/sections') return send(res, 200, SECTIONS)
   if (p === '/api/catalog') return send(res, 200, service.catalog())
   if (p === '/api/tasks') return send(res, 200, service.listTasks({ company: q.company, withComments: q.comments === 'true' }))
   if (p === '/api/status') {

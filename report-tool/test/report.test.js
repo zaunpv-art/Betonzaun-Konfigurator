@@ -13,7 +13,8 @@ for (const k of Object.keys(process.env)) {
 const dates = await import('../src/dates.js')
 const svc = await import('../src/service.js')
 const { renderHtml, renderText } = await import('../src/email.js')
-const { tick, isDue } = await import('../src/scheduler.js')
+const { tick, isDue, slots, sendAtText } = await import('../src/scheduler.js')
+const settingsMod = await import('../src/settings.js')
 const { createServer } = await import('../src/server.js')
 const { getDb } = await import('../src/db.js')
 
@@ -115,15 +116,69 @@ test('scheduler sends each company once per week, only when due', async () => {
     getDb().prepare('INSERT INTO reports (company, week_start, kind, recipients, data) VALUES (?, ?, ?, ?, ?)').run(company, week, kind, 'boss@x', '{}')
     return { company, week }
   }
-  const quiet = { error() {} }
-  await tick(mon9, fake, quiet) // Betonga fails, Wattstone goes out
+  const quiet = { error() {}, warn() {}, info() {} }
+  const noRemind = async () => { throw new Error('no reminders here') }
+  await tick(mon9, fake, quiet, noRemind) // Betonga fails, Wattstone goes out
   assert.deepEqual(sent, ['wattstone 2026-11-30'])
-  await tick(new Date('2026-12-07T08:05:00Z'), fake, quiet) // retry: only Betonga
-  await tick(new Date('2026-12-09T08:05:00Z'), fake, quiet)
+  await tick(new Date('2026-12-07T08:05:00Z'), fake, quiet, noRemind) // retry: only Betonga
+  await tick(new Date('2026-12-09T08:05:00Z'), fake, quiet, noRemind)
   const both = ['wattstone 2026-11-30', 'betonga 2026-11-30']
   assert.deepEqual(sent, both)
-  await tick(sun, fake, quiet)
+  await tick(sun, fake, quiet, noRemind) // no reminder address anywhere: skipped quietly
   assert.deepEqual(sent, both)
+})
+
+test('schedule slots: weekly on Sunday covers that week, monthly covers last month or this one', () => {
+  const sun18 = { weekday: 7, hour: 18, month_day: 1 }
+  const s = slots('week', sun18, new Date('2026-12-13T17:30:00Z')) // Sunday 18:30 Berlin
+  assert.equal(s.last.date, '2026-12-13')
+  assert.equal(s.last.period.start, '2026-12-07') // the week ending today
+  assert.equal(s.next.date, '2026-12-20')
+  const mon = slots('week', { weekday: 1, hour: 8 }, new Date('2026-12-08T10:00:00Z'))
+  assert.equal(mon.last.period.start, '2026-11-30') // Monday: the week before
+  const m1 = slots('month', { weekday: 1, hour: 8, month_day: 1 }, new Date('2026-12-08T10:00:00Z'))
+  assert.equal(m1.last.date, '2026-12-01')
+  assert.equal(m1.last.period.label, 'November 2026')
+  assert.equal(m1.next.date, '2027-01-01')
+  const m0 = slots('month', { weekday: 1, hour: 18, month_day: 0 }, new Date('2026-12-08T10:00:00Z'))
+  assert.equal(m0.last.date, '2026-11-30')
+  assert.equal(m0.next.date, '2026-12-31')
+  assert.equal(m0.next.period.label, 'December 2026')
+  assert.equal(sendAtText('2026-12-13', 18, new Date('2026-12-12T09:00:00Z')), 'tomorrow, Sunday 13/12 at 18:00')
+})
+
+test('scheduler: monthly report and the reminder the day before', async () => {
+  settingsMod.updateSettings('betonga', { frequency: 'both', weekday: 7, hour: 18, month_day: 0,
+    reminder: { enabled: true, days_before: 1, hour: 10, to: ['me@example.com'] } })
+  getDb().prepare("UPDATE report_settings SET updated_at = '2026-01-01T00:00:00Z' WHERE company = 'betonga'").run()
+  settingsMod.updateSettings('wattstone', { frequency: 'off' })
+  const sent = [], reminded = []
+  const fake = async ({ company, week, period, kind }) => {
+    sent.push(`${company} ${period} ${week}`)
+    getDb().prepare('INSERT INTO reports (company, week_start, kind, recipients, data) VALUES (?, ?, ?, ?, ?)').run(company, week, kind, 'x', '{}')
+    return { company, week }
+  }
+  const remind = async (o) => { reminded.push(`${o.company} ${o.period} ${o.date} → ${o.to} (${o.sendAt})`) }
+  const quiet = { error: (...a) => { throw new Error(a.join(' ')) }, warn() {}, info() {} }
+  await tick(new Date('2026-12-19T08:00:00Z'), fake, quiet, remind) // Saturday 09:00: too early
+  assert.deepEqual(reminded, [])
+  await tick(new Date('2026-12-19T09:30:00Z'), fake, quiet, remind) // Saturday 10:30
+  await tick(new Date('2026-12-19T12:00:00Z'), fake, quiet, remind) // once only
+  assert.deepEqual(reminded, ['betonga week 2026-12-14 → me@example.com (tomorrow, Sunday 20/12 at 18:00)'])
+  await tick(new Date('2026-12-20T17:10:00Z'), fake, quiet, remind) // Sunday 18:10
+  await tick(new Date('2026-12-20T17:20:00Z'), fake, quiet, remind)
+  assert.deepEqual(sent, ['betonga week 2026-12-14'])
+  await tick(new Date('2026-12-30T09:30:00Z'), fake, quiet, remind) // Wed 30th 10:30: month reminder
+  assert.equal(reminded.at(-1), 'betonga month 2026-12-01 → me@example.com (tomorrow, Thursday 31/12 at 18:00)')
+  await tick(new Date('2026-12-31T17:05:00Z'), fake, quiet, remind)
+  assert.deepEqual(sent, ['betonga week 2026-12-14', 'betonga month 2026-12-01'])
+  // A slot that had already passed when the settings changed is not sent out of the blue
+  settingsMod.updateSettings('betonga', { frequency: 'weekly', weekday: 1, hour: 8 })
+  getDb().prepare("UPDATE report_settings SET updated_at = '2027-01-04T12:00:00Z' WHERE company = 'betonga'").run()
+  await tick(new Date('2027-01-04T13:00:00Z'), fake, quiet, remind)
+  assert.equal(sent.length, 2)
+  settingsMod.updateSettings('wattstone', { frequency: 'weekly' })
+  getDb().prepare('DELETE FROM report_settings').run()
 })
 
 let server, base
@@ -181,7 +236,7 @@ test('MCP connector: list tools and update a task as Claude', async () => {
 
   const tools = await mcp('/mcp', { jsonrpc: '2.0', id: 2, method: 'tools/list' })
   const names = tools.json.result.tools.map((t) => t.name)
-  for (const n of ['list_tasks', 'get_task', 'create_task', 'update_task', 'add_subtasks', 'update_subtask', 'add_comment', 'post_ads_performance', 'post_update', 'add_cost', 'get_weekly_report', 'send_weekly_report']) {
+  for (const n of ['list_tasks', 'get_task', 'create_task', 'update_task', 'add_subtasks', 'update_subtask', 'add_comment', 'post_ads_performance', 'post_update', 'add_cost', 'get_report', 'send_report', 'plan_report', 'get_report_settings', 'update_report_settings']) {
     assert.ok(names.includes(n), n)
   }
 
@@ -334,4 +389,46 @@ test('read-only boss link', async () => {
   assert.equal((await fetch(`${base}/view/boss-token/api/costs`)).status, 404)
   config.viewToken = ''
   assert.equal((await fetch(`${base}/view/boss-token/`)).status, 404)
+})
+
+test('report settings, plans and period reports over HTTP and as Claude', async () => {
+  const h = { Authorization: 'Bearer test-key', 'Content-Type': 'application/json' }
+  const put = (path, body) => fetch(`${base}${path}`, { method: 'PUT', headers: h, body: JSON.stringify(body) })
+  const s = await (await put('/api/report-settings/wattstone', { weekday: 7, hour: 18, reminder: { to: ['me@example.com'] } })).json()
+  assert.equal(s.weekday, 7)
+  assert.match(s.schedule, /weekly on Sunday 18:00 → bm@wattstone\.de/)
+  assert.equal(s.upcoming[0].period, 'week')
+  assert.deepEqual(s.reminder_goes_to, ['me@example.com'])
+  assert.equal((await put('/api/report-settings/wattstone', { hour: 25 })).status, 400)
+  assert.equal((await put('/api/report-settings/nobody', {})).status, 400)
+
+  const plan = await (await put('/api/report-plan', { company: 'wattstone', period: 'week', date: '2026-11-30',
+    highlights: ['Solar fence page live'], sections: ['highlights', 'projects'] })).json()
+  assert.equal(plan.period.start, '2026-11-30')
+  const r = await (await fetch(`${base}/api/report?company=wattstone&date=2026-12-02`, { headers: h })).json()
+  assert.deepEqual(r.highlights, ['Solar fence page live'])
+  assert.deepEqual(r.sections, ['highlights', 'projects'])
+
+  const custom = await (await fetch(`${base}/api/report?company=betonga&period=custom&start=2026-11-20&end=2026-12-05&tasks_only=true`, { headers: h })).json()
+  assert.equal(custom.period.kind, 'custom')
+  assert.equal(custom.period.days, 16)
+  assert.ok(!custom.sections.includes('sales'))
+  const month = await (await fetch(`${base}/api/report?company=betonga&period=month&date=2026-11-15`, { headers: h })).json()
+  assert.equal(month.period.label, 'November 2026')
+  const prev = await (await fetch(`${base}/preview?company=betonga&period=month&date=2026-11-15`, { headers: h })).text()
+  assert.match(prev, /November/)
+
+  const call = async (name, args) => JSON.parse((await mcp('/mcp', { jsonrpc: '2.0', id: 90, method: 'tools/call', params: { name, arguments: args } })).json.result.content[0].text)
+  const planned = await call('plan_report', { company: 'betonga', period: 'month', date: '2026-11-03', intro: 'Busy month.', highlights: ['3 projects done'] })
+  assert.equal(planned.period.label, 'November 2026')
+  assert.equal(planned.plan.source, 'claude')
+  const got = await call('get_report', { company: 'betonga', period: 'month', date: '2026-11-15' })
+  assert.equal(got.intro, 'Busy month.')
+  const tasksOnly = await call('get_report', { company: 'betonga', period: 'custom', start: '2026-11-01', end: '2026-11-10', tasks_only: true })
+  assert.equal(tasksOnly.period.kind, 'custom')
+  const st = await call('update_report_settings', { company: 'betonga', frequency: 'monthly', month_day: 0 })
+  assert.match(st.schedule, /monthly on the last day/)
+  assert.equal((await call('get_report_settings', { company: 'betonga' })).frequency, 'monthly')
+  getDb().prepare('DELETE FROM report_settings').run()
+  getDb().prepare('DELETE FROM report_plans').run()
 })

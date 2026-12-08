@@ -70,3 +70,48 @@ export function describeWeek(start) {
 export function isDateStr(s) {
   return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
 }
+
+// ─── Report periods: a week, a calendar month or any range ─────────────────
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const dmy = (s) => s.split('-').reverse().join('/')
+
+/** Last day of the month that contains dateStr */
+export function monthEnd(dateStr) {
+  const [y, m] = dateStr.split('-').map(Number)
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+}
+
+export function describeMonth(dateStr) {
+  const start = `${dateStr.slice(0, 7)}-01`
+  const end = monthEnd(start)
+  const [y, m] = start.split('-').map(Number)
+  return { start, end, label: `${MONTHS[m - 1]} ${y}`, range: `${dmy(start)} – ${dmy(end)}` }
+}
+
+export function describeRange(from, to) {
+  return { start: from, end: to, label: `${dmy(from)} – ${dmy(to)}`, range: `${dmy(from)} – ${dmy(to)}` }
+}
+
+export const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY)
+
+/**
+ * { kind: 'week'|'month'|'custom', start, end, label, range, days }
+ * week/month: the one containing `date`; custom: from…to (inclusive).
+ */
+export function makePeriod(kind = 'week', { date, from, to } = {}) {
+  if (kind === 'month') return { kind, ...describeMonth(date), days: daysBetween(`${date.slice(0, 7)}-01`, monthEnd(date)) + 1 }
+  if (kind === 'custom') return { kind, ...describeRange(from, to), days: daysBetween(from, to) + 1 }
+  const start = weekStart(date)
+  return { kind: 'week', ...describeWeek(start), days: 7 }
+}
+
+/** The period right before: last week, last month, or the same number of days before */
+export function previousPeriod(p) {
+  if (p.kind === 'month') return makePeriod('month', { date: addDays(p.start, -1) })
+  if (p.kind === 'custom') return makePeriod('custom', { from: addDays(p.start, -p.days), to: addDays(p.start, -1) })
+  return makePeriod('week', { date: addDays(p.start, -7) })
+}
+
+/** Weekday (1 Mon … 7 Sun) of a 'YYYY-MM-DD' */
+export const weekdayOf = (dateStr) => ((new Date(`${dateStr}T12:00:00Z`).getUTCDay() + 6) % 7) + 1

@@ -38,8 +38,11 @@ const remote = {
   addComment: (id, input) => call('POST', `/api/tasks/${id}/comments`, input),
   addUpdate: (input) => call('POST', '/api/updates', input),
   addCost: (input) => call('POST', '/api/costs', input),
-  buildReport: (week, company) => call('GET', `/api/report${qs({ week, company })}`),
+  buildReport: (date, company, o = {}) => call('POST', '/api/report/build', { company, date, ...o }),
   sendReport: (input) => call('POST', '/api/report/send', input),
+  planReport: (input) => call('PUT', '/api/report-plan', input),
+  getReportSettings: (company) => call('GET', `/api/report-settings/${company}`),
+  updateReportSettings: (company, input) => call('PUT', `/api/report-settings/${company}`, input),
 }
 
 await createMcpServer(remote).connect(new StdioServerTransport())

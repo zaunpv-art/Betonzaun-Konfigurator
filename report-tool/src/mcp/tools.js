@@ -9,6 +9,13 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { channelLabel } from '../channels.js'
 import { COMPANIES, REPORT_COMPANIES, TOPICS, TEMPLATES } from '../catalog.js'
+import { SECTIONS, SECTION_IDS } from '../settings.js'
+
+/** Tool arguments → buildReport options */
+const reportOpts = (o = {}) => ({
+  period: o.period, from: o.start, to: o.end, sections: o.sections, highlights: o.highlights,
+  intro: o.intro, task_ids: o.task_ids, tasks_only: o.tasks_only,
+})
 
 const STATUS = z.enum(['open', 'in_progress', 'blocked', 'done'])
 const COMPANY = z.enum(Object.keys(COMPANIES))
@@ -37,7 +44,9 @@ export function createMcpServer(backend) {
         'new, create it with create_task and ALWAYS break it into the steps needed to reach the goal. ' +
         'While they work, tick steps off with update_subtask (status done, short note) and add comments. ' +
         'Also file reports, e.g. the weekly ads performance, so they appear in the weekly e-mail. Each company ' +
-        'has its own weekly report and recipients (Wattstone GmbH → bm@wattstone.de, Betonga GmbH → bm@betonga.de), ' +
+        'has its own reports and recipients (Wattstone GmbH → bm@wattstone.de, Betonga GmbH → bm@betonga.de), sent ' +
+        'automatically on the schedule in get_report_settings with a reminder e-mail beforehand. When the user says what ' +
+        'should be in the next report, save it with plan_report (highlights, sections, intro, projects). ' +
         'so figures, costs and updates always name the company; ask if it is unclear. ' +
         'Look up ids with list_tasks / get_task; never guess them. Dates are YYYY-MM-DD, money in EUR. ' +
         'Write titles, steps, notes and summaries in English (the user does not speak German); keep German product and brand names.',
@@ -179,21 +188,86 @@ export function createMcpServer(backend) {
     inputSchema: { company: REPORT_COMPANY, date: DATE, category: z.string().min(1), amount: z.number(), note: z.string().optional() },
   }, wrap((args) => backend.addCost(args, 'claude')))
 
-  server.registerTool('get_weekly_report', {
-    title: 'Get weekly report',
-    description: 'One company\'s weekly report as data: sales, spend per channel, ROAS, tasks, updates. ' +
-      'week = any date in the week; default: last complete week.',
-    inputSchema: { company: REPORT_COMPANY, week: DATE.optional() },
-    annotations: { readOnlyHint: true },
-  }, wrap(({ company, week }) => backend.buildReport(week, company)))
+  const SECTION = z.enum(SECTION_IDS)
+  const REPORT_SHAPE = {
+    company: REPORT_COMPANY,
+    period: z.enum(['week', 'month', 'custom']).optional()
+      .describe('week (Mon–Sun, default), month (calendar month) or custom (start…end, e.g. tasks of the last 10 days)'),
+    date: DATE.optional().describe('Any day in the week / month; default: last complete week / month'),
+    start: DATE.optional().describe('First day, for period custom'),
+    end: DATE.optional().describe('Last day, for period custom'),
+    sections: z.array(SECTION).optional().describe(`Only these parts, in this order of importance: ${SECTIONS.map((x) => `${x.id} (${x.label})`).join(', ')}`),
+    tasks_only: z.boolean().optional().describe('Only projects and steps (highlights, needs attention, projects, coming up) – no sales or ad figures'),
+    highlights: z.array(z.string()).max(6).optional().describe('Up to 6 short highlight sentences shown in a box at the top'),
+    intro: z.string().optional().describe('A short personal note at the top of the e-mail'),
+    task_ids: z.array(z.number().int()).optional().describe('Only these projects'),
+  }
 
-  server.registerTool('send_weekly_report', {
-    title: 'Send weekly report',
-    description: 'E-mail one company\'s weekly report now. Only when the user asks for it. Without "to" it goes to that ' +
-      'company\'s configured recipients (Wattstone GmbH: bm@wattstone.de, Betonga GmbH: bm@betonga.de by default).',
-    inputSchema: { company: REPORT_COMPANY, week: DATE.optional(), to: z.array(z.string().email()).optional() },
+  server.registerTool('get_report', {
+    title: 'Get report',
+    description: 'One company\'s report as data – weekly, monthly or any period – with sales, spend per channel, ROAS, ' +
+      'projects and steps done, each with the change (▲▼) against the period before. Use tasks_only or sections ' +
+      'for a report of just the work done in a chosen time span.',
+    inputSchema: REPORT_SHAPE,
+    annotations: { readOnlyHint: true },
+  }, wrap(({ company, date, ...rest }) => backend.buildReport(date, company, reportOpts(rest))))
+
+  server.registerTool('send_report', {
+    title: 'Send report now',
+    description: 'E-mail a report now – only when the user asks for it. Same options as get_report. Without "to" it goes ' +
+      'to the company\'s recipients from the report settings (Wattstone GmbH: bm@wattstone.de, Betonga GmbH: ' +
+      'bm@betonga.de by default). For the regular scheduled e-mail, use plan_report instead.',
+    inputSchema: { ...REPORT_SHAPE, to: z.array(z.string().email()).optional() },
     annotations: { destructiveHint: false, openWorldHint: true },
-  }, wrap(({ company, week, to }) => backend.sendReport({ company, week, to })))
+  }, wrap(({ company, date, to, ...rest }) => backend.sendReport({ company, date, to, ...rest })))
+
+  server.registerTool('plan_report', {
+    title: 'Plan the next scheduled report',
+    description: 'Decide what goes into a scheduled e-mail before it is sent automatically: which sections, highlights ' +
+      'at the top, a short intro, and which projects. Without a date it is the next scheduled report of that period. ' +
+      'Fields left out stay as they are; null resets one to the settings; clear: true removes the whole plan. ' +
+      'Call get_report afterwards to show the user how it will look.',
+    inputSchema: {
+      company: REPORT_COMPANY,
+      period: z.enum(['week', 'month']).optional().describe('week (default) or month'),
+      date: DATE.optional().describe('Any day in that week / month; default: the next scheduled one'),
+      sections: z.array(SECTION).nullable().optional(),
+      highlights: z.array(z.string()).max(6).nullable().optional(),
+      intro: z.string().nullable().optional(),
+      task_ids: z.array(z.number().int()).nullable().optional().describe('Only these projects; null: all'),
+      clear: z.boolean().optional(),
+    },
+  }, wrap((args) => backend.planReport(args, 'claude')))
+
+  server.registerTool('get_report_settings', {
+    title: 'Report schedule and settings',
+    description: 'When a company\'s reports go out (weekly / monthly, day, hour), to whom, which sections by default, ' +
+      'the reminder, and the next send dates.',
+    inputSchema: { company: REPORT_COMPANY },
+    annotations: { readOnlyHint: true },
+  }, wrap(({ company }) => backend.getReportSettings(company)))
+
+  server.registerTool('update_report_settings', {
+    title: 'Change report schedule and settings',
+    description: 'Change when and how a company\'s reports go out. Only fields given change. Weekly on Fri–Sun covers the ' +
+      'week that is ending, Mon–Thu the week before. Monthly on month_day 1–28 covers the month before; 0 = the last day ' +
+      'of the month, covering that month. The reminder e-mail (with what is still missing) goes out days_before days ' +
+      'earlier at its hour; without "to" it goes to the workspace owners.',
+    inputSchema: {
+      company: REPORT_COMPANY,
+      frequency: z.enum(['weekly', 'monthly', 'both', 'off']).optional(),
+      weekday: z.number().int().min(1).max(7).optional().describe('1 = Monday … 7 = Sunday'),
+      hour: z.number().int().min(0).max(23).optional().describe('Local hour (Europe/Berlin)'),
+      month_day: z.number().int().min(0).max(28).optional(),
+      sections: z.array(SECTION).optional().describe('Default sections of every report'),
+      recipients: z.array(z.string().email()).optional(),
+      cc: z.array(z.string().email()).optional(),
+      reminder: z.object({
+        enabled: z.boolean().optional(), days_before: z.number().int().min(1).max(6).optional(),
+        hour: z.number().int().min(0).max(23).optional(), to: z.array(z.string().email()).optional(),
+      }).optional(),
+    },
+  }, wrap(({ company, ...rest }) => backend.updateReportSettings(company, rest)))
 
   return server
 }

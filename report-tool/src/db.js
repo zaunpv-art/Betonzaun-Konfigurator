@@ -8,7 +8,12 @@
  * updates      (per company) reports and notes pushed by Claude or people, e.g. the weekly
  *              Google Ads performance; `data` holds the figures as JSON
  * costs        (per company) manual spend entries (other ad channels, agencies, tools …)
- * reports      every weekly e-mail that went out (per company), so none is sent twice
+ * reports      every report e-mail that went out (per company), so none is sent twice
+ * report_settings  per company: when and how often the report goes out, which sections, reminder
+ * report_plans     what Claude/you decided for one upcoming report: sections, highlights, intro
+ * reminders    reminder e-mails already sent (one per upcoming report)
+ * people       who signed in through the intranet and what they may do here
+ * files        files attached to projects (the bytes live next to the database)
  */
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
@@ -102,6 +107,56 @@ export function getDb() {
       created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
 
+    CREATE TABLE IF NOT EXISTS report_settings (
+      company    TEXT PRIMARY KEY,
+      data       TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS report_plans (
+      company      TEXT NOT NULL,
+      period_kind  TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      data         TEXT NOT NULL,
+      source       TEXT NOT NULL DEFAULT 'web',
+      updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (company, period_kind, period_start)
+    );
+
+    CREATE TABLE IF NOT EXISTS reminders (
+      company      TEXT NOT NULL,
+      period_kind  TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      recipients   TEXT NOT NULL,
+      sent_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (company, period_kind, period_start)
+    );
+
+    CREATE TABLE IF NOT EXISTS people (
+      id         TEXT PRIMARY KEY,
+      name       TEXT NOT NULL DEFAULT '',
+      email      TEXT NOT NULL DEFAULT '',
+      owner      INTEGER NOT NULL DEFAULT 0,
+      perms      TEXT NOT NULL DEFAULT '[]',
+      blocked    INTEGER NOT NULL DEFAULT 0,
+      first_seen TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      last_seen  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS files (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      task_id     INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      name        TEXT NOT NULL,
+      mime        TEXT NOT NULL DEFAULT 'application/octet-stream',
+      size        INTEGER NOT NULL,
+      stored_as   TEXT NOT NULL,
+      uploaded_by TEXT NOT NULL DEFAULT '',
+      uploader_id TEXT NOT NULL DEFAULT '',
+      source      TEXT NOT NULL DEFAULT 'web',
+      created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_files_task       ON files(task_id);
     CREATE INDEX IF NOT EXISTS idx_task_events_task ON task_events(task_id);
     CREATE INDEX IF NOT EXISTS idx_subtasks_task    ON subtasks(task_id, position);
     CREATE INDEX IF NOT EXISTS idx_comments_task    ON comments(task_id);
@@ -127,6 +182,13 @@ export function getDb() {
   // Betonzaun.de's company is Betonga GmbH
   db.exec("UPDATE tasks SET company = 'betonga' WHERE company = 'betonzaun'")
   db.exec('CREATE INDEX IF NOT EXISTS idx_reports_week_co ON reports(week_start, kind, company)')
+  // Reports now cover a week, a month or any range; week_start holds the period's first day
+  const rcols = db.prepare('PRAGMA table_info(reports)').all().map((c) => c.name)
+  if (!rcols.includes('period_kind')) db.exec("ALTER TABLE reports ADD COLUMN period_kind TEXT NOT NULL DEFAULT 'week'")
+  if (!rcols.includes('period_end')) db.exec('ALTER TABLE reports ADD COLUMN period_end TEXT')
+  // Who wrote a comment (intranet id), so people can edit their own
+  const ccols = db.prepare('PRAGMA table_info(comments)').all().map((c) => c.name)
+  if (!ccols.includes('author_id')) db.exec("ALTER TABLE comments ADD COLUMN author_id TEXT NOT NULL DEFAULT ''")
   return db
 }
 

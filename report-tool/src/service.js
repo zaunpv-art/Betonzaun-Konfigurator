@@ -4,7 +4,8 @@
  */
 import { getDb, TASK_STATUSES } from './db.js'
 import { config } from './config.js'
-import { addDays, describeWeek, isDateStr, localDate, weekStart } from './dates.js'
+import { addDays, describeWeek, isDateStr, localDate, makePeriod, previousPeriod, weekStart } from './dates.js'
+import { TASK_SECTIONS, getPlan, getSettings, sectionsOk } from './settings.js'
 import { shopifyConfigured, fetchShopifySales } from './sources/shopify.js'
 import { googleAdsConfigured, fetchGoogleAds } from './sources/googleAds.js'
 import { metaConfigured, fetchMetaAds } from './sources/meta.js'
@@ -13,7 +14,8 @@ import { COMPANIES, REPORT_COMPANIES, TOPICS, TEMPLATES, companyLabel, normalize
 
 export { CHANNELS } from './channels.js'
 
-export class InputError extends Error {}
+import { InputError } from './errors.js'
+export { InputError }
 
 const need = (cond, msg) => { if (!cond) throw new InputError(msg) }
 const str = (v, max = 5000) => (v == null ? '' : String(v).slice(0, max).trim())
@@ -279,8 +281,8 @@ export function addComment(taskId, input, source = 'web') {
   }
   const author = str(input.author, 100) || (source === 'claude' ? 'Claude' : '')
   const { lastInsertRowid } = getDb().prepare(
-    'INSERT INTO comments (task_id, subtask_id, author, body, source) VALUES (?, ?, ?, ?, ?)',
-  ).run(task.id, subtaskId, author, body, source)
+    'INSERT INTO comments (task_id, subtask_id, author, author_id, body, source) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(task.id, subtaskId, author, str(input.author_id, 100), body, source)
   touchTask(task.id)
   return getDb().prepare('SELECT * FROM comments WHERE id = ?').get(lastInsertRowid)
 }
@@ -402,44 +404,52 @@ export function deleteCost(id) {
   return { deleted: Number(id) }
 }
 
-// ─── Weekly report ─────────────────────────────────────────────────────────
+// ─── Reports: a week, a month or any range of days ─────────────────────────
 
 const round2 = (n) => Math.round(n * 100) / 100
 const ratio = (a, b) => (b > 0 ? a / b : null)
-const delta = (now, before) => (before > 0 ? (now - before) / before : null)
+const delta = (now, before) => (now == null || before == null ? null : before > 0 ? (now - before) / before : null)
+const inPeriod = (day, p) => day >= p.start && day <= p.end
+const updateDay = (u) => u.period_start || localDate(new Date(u.created_at))
+// One posting per week and channel counts; posting again for the same week replaces it
+const weekKey = (u) => weekStart(updateDay(u))
 
-/** Latest posted update per channel in the week (re-posting replaces, never doubles) */
-function latestPerChannel(updates, kind) {
-  const byChannel = new Map()
-  for (const u of updates) { // newest first
-    if (u.kind === kind && u.channel && !byChannel.has(u.channel)) byChannel.set(u.channel, u)
-  }
-  return byChannel
+/** Updates that belong to the period (by period_start, else by the day they were posted), newest first */
+function updatesIn(p, company) {
+  return getDb().prepare('SELECT * FROM updates WHERE company = ? ORDER BY id DESC LIMIT 5000').all(company)
+    .map(parseUpdate).filter((u) => inPeriod(updateDay(u), p))
+}
+const costsIn = (p, company) => getDb().prepare('SELECT * FROM costs WHERE company = ? AND date BETWEEN ? AND ? ORDER BY date, id')
+  .all(company, p.start, p.end)
+
+function newestPer(updates, kind, key) {
+  const seen = new Map()
+  for (const u of updates) if (u.kind === kind && !seen.has(key(u))) seen.set(key(u), u) // newest first
+  return [...seen.values()]
 }
 
-async function salesForWeek(start, updates, errors, rc) {
+async function salesFor(p, updates, errors, rc) {
   if (shopifyConfigured(rc.shopify)) {
     try {
-      return { ...(await fetchShopifySales(start, { c: rc.shopify })), source: 'shopify' }
+      return { ...(await fetchShopifySales(p.start, { days: p.days, c: rc.shopify })), source: 'shopify' }
     } catch (e) {
       errors.push(`Shopify: ${e.message}`)
     }
   }
-  const posted = updates.find((u) => u.kind === 'sales')
-  if (posted) {
-    const d = posted.data
-    return {
-      revenue: Number(d.revenue ?? 0), orders: Number(d.orders ?? 0),
-      configuratorOrders: Number(d.configurator_orders ?? 0), configuratorRevenue: Number(d.configurator_revenue ?? 0),
-      currency: config.currency, source: posted.source === 'claude' ? 'claude' : 'manual',
-    }
+  const posted = newestPer(updates, 'sales', weekKey)
+  if (!posted.length) return null
+  const sum = (k) => posted.reduce((n, u) => n + Number(u.data[k] ?? 0), 0)
+  return {
+    revenue: sum('revenue'), orders: sum('orders'),
+    configuratorOrders: sum('configurator_orders'), configuratorRevenue: sum('configurator_revenue'),
+    currency: config.currency, source: posted.some((u) => u.source === 'claude') ? 'claude' : 'manual',
   }
-  return null
 }
 
-async function channelsForWeek(start, updates, errors, rc) {
-  const posted = latestPerChannel(updates, 'ads_performance')
+async function channelsFor(p, updates, errors, rc) {
+  const posted = newestPer(updates.filter((u) => u.channel), 'ads_performance', (u) => `${u.channel}|${weekKey(u)}`)
   const channels = []
+  const liveIds = new Set()
   const live = [
     ['google_ads', googleAdsConfigured, fetchGoogleAds, rc.googleAds],
     ['meta_ads', metaConfigured, fetchMetaAds, rc.meta],
@@ -447,87 +457,153 @@ async function channelsForWeek(start, updates, errors, rc) {
   for (const [id, configured, fetcher, c] of live) {
     if (!configured(c)) continue
     try {
-      channels.push({ id, name: channelLabel(id), source: 'api', ...(await fetcher(start, { c })) })
-      posted.delete(id) // live numbers win; Claude's text still shows under "Updates"
+      channels.push({ id, name: channelLabel(id), source: 'api', ...(await fetcher(p.start, { days: p.days, c })) })
+      liveIds.add(id) // live numbers win; Claude's text still shows under "Updates"
     } catch (e) {
       errors.push(`${channelLabel(id)}: ${e.message}`)
     }
   }
-  for (const [id, u] of posted) {
+  const byChannel = new Map()
+  for (const u of posted) {
+    if (liveIds.has(u.channel)) continue
     const d = u.data
-    channels.push({
-      id, name: channelLabel(id), source: u.source === 'claude' ? 'claude' : 'manual',
-      spend: Number(d.spend ?? 0), clicks: Number(d.clicks ?? 0), impressions: Number(d.impressions ?? 0),
-      conversions: Number(d.conversions ?? 0), conversionValue: Number(d.conversion_value ?? 0),
-      topCampaigns: Array.isArray(d.top_campaigns) ? d.top_campaigns.slice(0, 5) : [],
-    })
+    const ch = byChannel.get(u.channel) ?? {
+      id: u.channel, name: channelLabel(u.channel), source: 'manual',
+      spend: 0, clicks: 0, impressions: 0, conversions: 0, conversionValue: 0, campaigns: new Map(),
+    }
+    if (u.source === 'claude') ch.source = 'claude'
+    ch.spend += Number(d.spend ?? 0); ch.clicks += Number(d.clicks ?? 0); ch.impressions += Number(d.impressions ?? 0)
+    ch.conversions += Number(d.conversions ?? 0); ch.conversionValue += Number(d.conversion_value ?? 0)
+    for (const k of Array.isArray(d.top_campaigns) ? d.top_campaigns : []) {
+      const name = String(k.name ?? '').slice(0, 200)
+      const cur = ch.campaigns.get(name) ?? { name, spend: 0, conversions: 0 }
+      cur.spend += Number(k.spend ?? 0); cur.conversions += Number(k.conversions ?? 0)
+      ch.campaigns.set(name, cur)
+    }
+    byChannel.set(u.channel, ch)
+  }
+  for (const { campaigns, ...ch } of byChannel.values()) {
+    channels.push({ ...ch, spend: round2(ch.spend), topCampaigns: [...campaigns.values()].sort((a, b) => b.spend - a.spend).slice(0, 5) })
   }
   return channels
 }
 
-function tasksForWeek(start, end, company) {
-  const inWeek = (iso) => Boolean(iso) && localDate(new Date(iso)) >= start && localDate(new Date(iso)) <= end
-  const all = listTasks({ company }).map((t) => ({
-    ...t,
-    steps_done_this_week: t.subtasks.filter((st) => st.status === 'done' && inWeek(st.done_at)).map((st) => st.title),
-  }))
+async function figuresFor(p, company) {
+  const rc = config.reports[company]
+  const errors = []
+  const updates = updatesIn(p, company)
+  const [sales, channels] = await Promise.all([salesFor(p, updates, errors, rc), channelsFor(p, updates, errors, rc)])
+  const costs = costsIn(p, company)
+  const adSpend = channels.reduce((s, c) => s + c.spend, 0)
+  const otherCosts = costs.reduce((s, c) => s + c.amount, 0)
+  // Further figures Claude or people posted: data.metrics = { "Name": value }; newest wins
+  const metrics = {}
+  for (const u of [...updates].reverse()) Object.assign(metrics, u.data?.metrics ?? {})
+  return { errors, updates, sales, channels, costs, adSpend, otherCosts, metrics }
+}
+
+const EMPTY_FIGURES = { errors: [], updates: [], sales: null, channels: [], costs: [], adSpend: 0, otherCosts: 0, metrics: {} }
+
+/** What happened to the projects in the period, plus what needs attention / is coming up (as of today) */
+function tasksFor(p, prev, company, taskIds) {
+  const day = (iso) => (iso ? localDate(new Date(iso)) : null)
+  let all = listTasks({ company, withComments: true })
+  if (taskIds) all = all.filter((t) => taskIds.includes(t.id))
+  const list = all.map((t) => {
+    const stepsDone = t.subtasks.filter((st) => st.status === 'done' && st.done_at && inPeriod(day(st.done_at), p))
+    const comments = (t.comments ?? []).filter((c) => inPeriod(day(c.created_at), p))
+    const { comments: _all, ...rest } = t
+    return {
+      ...rest,
+      steps_done_in_period: stepsDone.map((st) => st.title),
+      steps_done_this_week: stepsDone.map((st) => st.title), // older name, same thing
+      comments_in_period: comments.slice(-3).reverse().map((c) => ({
+        author: c.author, body: c.body.slice(0, 300), created_at: c.created_at,
+        step: c.subtask_id ? t.subtasks.find((st) => st.id === c.subtask_id)?.title ?? '' : '',
+      })),
+      comment_count_in_period: comments.length,
+      created_in_period: inPeriod(day(t.created_at), p),
+    }
+  })
+  const stepsDoneIn = (period) => all.reduce((n, t) => n + t.subtasks.filter((st) => st.status === 'done' && st.done_at && inPeriod(day(st.done_at), period)).length, 0)
+  const doneIn = (period) => all.filter((t) => t.status === 'done' && t.done_at && inPeriod(day(t.done_at), period)).length
   return {
-    done: all.filter((t) => t.status === 'done' && inWeek(t.done_at)),
-    in_progress: all.filter((t) => t.status === 'in_progress'),
-    blocked: all.filter((t) => t.status === 'blocked'),
-    open: all.filter((t) => t.status === 'open'),
-    steps_done: all.reduce((n, t) => n + t.steps_done_this_week.length, 0),
+    done: list.filter((t) => t.status === 'done' && t.done_at && inPeriod(day(t.done_at), p)),
+    in_progress: list.filter((t) => t.status === 'in_progress'),
+    blocked: list.filter((t) => t.status === 'blocked'),
+    open: list.filter((t) => t.status === 'open' && day(t.created_at) <= p.end),
+    steps_done: stepsDoneIn(p),
+    comments: list.reduce((n, t) => n + t.comment_count_in_period, 0),
+    created: list.filter((t) => t.created_in_period).length,
+    previous: { steps_done: stepsDoneIn(prev), projects_done: doneIn(prev) },
     // For the boss: what needs a decision or help, and what is due soon (as of today)
-    attention: all.filter((t) => t.status === 'blocked' || t.overdue),
-    upcoming: all.filter((t) => t.status !== 'done' && !t.overdue && t.due_in_days !== null && t.due_in_days <= 14)
+    attention: list.filter((t) => t.status === 'blocked' || t.overdue),
+    upcoming: list.filter((t) => t.status !== 'done' && !t.overdue && t.due_in_days !== null && t.due_in_days <= 14)
       .sort((a, b) => a.due_in_days - b.due_in_days),
   }
 }
 
-async function weekFigures(start, company) {
-  const rc = config.reports[company]
-  const end = addDays(start, 6)
-  const errors = []
-  const updates = listUpdates({ week: start, company, limit: 1000 })
-  const [sales, channels] = await Promise.all([
-    salesForWeek(start, updates, errors, rc),
-    channelsForWeek(start, updates, errors, rc),
-  ])
-  const costs = listCosts({ week: start, company })
-  const adSpend = channels.reduce((s, c) => s + c.spend, 0)
-  const otherCosts = costs.reduce((s, c) => s + c.amount, 0)
-
-  // Further figures Claude or people posted: data.metrics = { "Name": value }; newest wins
-  const metrics = {}
-  for (const u of [...updates].reverse()) Object.assign(metrics, u.data?.metrics ?? {})
-
-  return { start, end, errors, updates, sales, channels, costs, adSpend, otherCosts, metrics }
-}
+const NEEDS_FIGURES = ['kpis', 'sales', 'spend', 'metrics', 'updates']
 
 /**
- * One company's weekly report as plain data (week = any date inside the week).
+ * One company's report as plain data.
+ *   week      any date inside the week / month (default: last week / last month)
+ *   opts      { period: 'week' | 'month' | 'custom', from, to,
+ *               sections, highlights, intro, task_ids, tasks_only, use_plan }
+ * Sections, highlights, intro and the projects shown come from (in this order): opts,
+ * the plan saved for this week/month (by you or Claude), the company's settings.
  * Projects for "beide" show in both reports; figures only in their company's.
  */
-export async function buildReport(week, company) {
+export async function buildReport(week, company, opts = {}) {
   company = reportCompany(company)
-  need(!week || isDateStr(week), 'week must be YYYY-MM-DD')
-  const rc = config.reports[company]
-  const start = weekStart(week || addDays(localDate(), -7))
-  const [cur, prev] = await Promise.all([weekFigures(start, company), weekFigures(addDays(start, -7), company)])
+  const kind = opts.period || 'week'
+  need(['week', 'month', 'custom'].includes(kind), 'period must be week, month or custom')
+  let period
+  if (kind === 'custom') {
+    need(isDateStr(opts.from) && isDateStr(opts.to), 'from and to must be YYYY-MM-DD')
+    need(opts.from <= opts.to, 'from must be before to')
+    period = makePeriod('custom', { from: opts.from, to: opts.to })
+    need(period.days <= 400, 'choose at most about a year')
+  } else {
+    need(!week || isDateStr(week), 'date must be YYYY-MM-DD')
+    const today = localDate()
+    const date = week || (kind === 'month' ? addDays(`${today.slice(0, 7)}-01`, -1) : addDays(today, -7))
+    period = makePeriod(kind, { date })
+  }
+  const prev = previousPeriod(period)
+  const settings = getSettings(company)
+  const plan = kind !== 'custom' && opts.use_plan !== false ? getPlan(company, kind, period.start) : null
+  const sections = opts.sections ? sectionsOk(opts.sections)
+    : plan?.sections ?? (opts.tasks_only ? TASK_SECTIONS : settings.sections)
+  const taskIds = opts.task_ids ?? plan?.task_ids ?? null
+  const withFigures = sections.some((s) => NEEDS_FIGURES.includes(s))
+  const [cur, before] = withFigures
+    ? await Promise.all([figuresFor(period, company), figuresFor(prev, company)])
+    : [EMPTY_FIGURES, EMPTY_FIGURES]
 
   const totalSpend = cur.adSpend + cur.otherCosts
-  const revenue = cur.sales?.revenue ?? 0
-  const orders = cur.sales?.orders ?? 0
-  const prevSpend = prev.adSpend + prev.otherCosts
+  const prevSpend = before.adSpend + before.otherCosts
+  const revenue = cur.sales?.revenue ?? null
+  const roas = cur.sales ? ratio(cur.sales.revenue, cur.adSpend) : null
+  const prevRoas = before.sales ? ratio(before.sales.revenue, before.adSpend) : null
+  const sumCh = (f, k) => f.channels.reduce((s, c) => s + (c[k] || 0), 0)
+  const tasks = tasksFor(period, prev, company, taskIds)
+  const prevChannel = new Map(before.channels.map((c) => [c.id, c]))
 
   return {
     generated_at: new Date().toISOString(),
     company,
-    company_name: rc.name,
+    company_name: config.reports[company].name,
     site: COMPANIES[company].site,
-    recipients: rc.recipients,
+    recipients: settings.recipients,
+    cc: settings.cc,
     currency: cur.sales?.currency || config.currency,
-    week: describeWeek(start),
+    period,
+    week: period, // older name: the dashboard and e-mail read .week.label / .range / .start
+    sections,
+    highlights: opts.highlights ?? plan?.highlights ?? [],
+    intro: opts.intro ?? plan?.intro ?? '',
+    plan: plan ? { source: plan.source, updated_at: plan.updated_at, task_ids: plan.task_ids } : null,
     sales: cur.sales && {
       ...cur.sales,
       revenue: round2(cur.sales.revenue),
@@ -538,39 +614,50 @@ export async function buildReport(week, company) {
       ads: round2(cur.adSpend),
       other: round2(cur.otherCosts),
       total: round2(totalSpend),
-      channels: cur.channels,
+      channels: cur.channels.map((c) => ({ ...c, change: delta(c.spend, prevChannel.get(c.id)?.spend ?? null) })),
       costs: cur.costs,
     },
     kpis: {
-      roas: cur.sales ? ratio(revenue, cur.adSpend) : null,
-      cost_per_order: cur.sales && cur.adSpend > 0 ? ratio(cur.adSpend, orders) : null,
-      clicks: cur.channels.reduce((s, c) => s + (c.clicks || 0), 0),
-      ad_conversions: cur.channels.reduce((s, c) => s + (c.conversions || 0), 0),
+      roas,
+      cost_per_order: cur.sales && cur.adSpend > 0 ? ratio(cur.adSpend, cur.sales.orders) : null,
+      clicks: sumCh(cur, 'clicks'),
+      ad_conversions: sumCh(cur, 'conversions'),
     },
     previous: {
-      week: describeWeek(prev.start),
-      revenue: prev.sales?.revenue ?? null,
-      orders: prev.sales?.orders ?? null,
+      period: prev,
+      week: prev,
+      revenue: before.sales?.revenue ?? null,
+      orders: before.sales?.orders ?? null,
       spend: round2(prevSpend),
+      roas: prevRoas,
+      clicks: sumCh(before, 'clicks'),
+      ad_conversions: sumCh(before, 'conversions'),
+      steps_done: tasks.previous.steps_done,
+      projects_done: tasks.previous.projects_done,
     },
     change: {
-      revenue: prev.sales && cur.sales ? delta(revenue, prev.sales.revenue) : null,
-      orders: prev.sales && cur.sales ? delta(orders, prev.sales.orders) : null,
+      revenue: before.sales && cur.sales ? delta(revenue, before.sales.revenue) : null,
+      orders: before.sales && cur.sales ? delta(cur.sales.orders, before.sales.orders) : null,
       spend: delta(totalSpend, prevSpend),
+      roas: delta(roas, prevRoas),
+      clicks: delta(sumCh(cur, 'clicks'), sumCh(before, 'clicks')),
+      ad_conversions: delta(sumCh(cur, 'conversions'), sumCh(before, 'conversions')),
+      steps_done: delta(tasks.steps_done, tasks.previous.steps_done),
+      projects_done: delta(tasks.done.length, tasks.previous.projects_done),
     },
     metrics: cur.metrics,
-    tasks: tasksForWeek(cur.start, cur.end, company),
+    tasks,
     // Figures-only posts (ads, sales) already show in the tables above
     updates: cur.updates.filter((u) => u.body || !['ads_performance', 'sales'].includes(u.kind)),
     sources: {
-      shopify: shopifyConfigured(rc.shopify) ? 'api' : (cur.sales?.source ?? 'not connected'),
-      google_ads: googleAdsConfigured(rc.googleAds) ? 'api' : (cur.channels.find((c) => c.id === 'google_ads')?.source ?? 'not connected'),
-      meta_ads: metaConfigured(rc.meta) ? 'api' : (cur.channels.find((c) => c.id === 'meta_ads')?.source ?? 'not connected'),
+      shopify: shopifyConfigured(config.reports[company].shopify) ? 'api' : (cur.sales?.source ?? 'not connected'),
+      google_ads: googleAdsConfigured(config.reports[company].googleAds) ? 'api' : (cur.channels.find((c) => c.id === 'google_ads')?.source ?? 'not connected'),
+      meta_ads: metaConfigured(config.reports[company].meta) ? 'api' : (cur.channels.find((c) => c.id === 'meta_ads')?.source ?? 'not connected'),
     },
     errors: cur.errors,
   }
 }
 
 export function sentReports(limit = 20) {
-  return getDb().prepare('SELECT id, company, week_start, kind, recipients, sent_at FROM reports ORDER BY id DESC LIMIT ?').all(limit)
+  return getDb().prepare('SELECT id, company, week_start, period_kind, period_end, kind, recipients, sent_at FROM reports ORDER BY id DESC LIMIT ?').all(limit)
 }

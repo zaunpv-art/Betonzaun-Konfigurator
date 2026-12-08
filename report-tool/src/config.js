@@ -43,6 +43,8 @@ export const config = {
     enabled: env('SCHEDULE_ENABLED', 'true') !== 'false',
     weekday: Number(env('SCHEDULE_WEEKDAY', '1')), // 1 = Monday … 7 = Sunday
     hour:    Number(env('SCHEDULE_HOUR', '8')),     // local hour in TIMEZONE
+    // Who gets the reminder e-mail when the report settings name nobody and no owner has signed in yet
+    reminderTo: env('REPORT_REMINDER_TO').split(',').map((s) => s.trim()).filter(Boolean),
   },
   smtp: {
     host:   env('SMTP_HOST'),
