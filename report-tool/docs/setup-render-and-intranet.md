@@ -1,6 +1,6 @@
 # Your workspace as a tile in the intranet: setup guide
 
-**What you get:** a tile **"Projects & reports"** in the Wattstone Intranet. It opens your workspace (projects, progress, weekly reports) without a separate login.
+**What you get:** a tile **"Lena's Projects & Reports"** in the Wattstone Intranet. It opens your workspace (projects, progress, weekly reports) without a separate login.
 - **Only people you choose** see the tile.
 - You can edit. Others can only look, unless you allow more.
 - Everyone else's intranet stays exactly as it is.
@@ -16,11 +16,11 @@ The intranet needs a small update so it knows about the new tile. I've prepared 
 
 1. Open this link, logged in to GitHub:
    https://github.com/nyxorsz-cloud/wattstone-intranet/compare/beta...zaunpv-art:wattstone-intranet:claude/task-api-token
-2. Click **Create pull request**, write e.g. "Projects & reports tile + task API token", and click **Create pull request** again.
+2. Click **Create pull request**, write e.g. "Lena's Projects & Reports tile + task API token", and click **Create pull request** again.
 3. Send Fabian the link and ask him to check and **merge** it.
 
 What the change does, for Fabian:
-- It adds a tile "Projects & reports" (in English) with single sign-on (like the planner), plus two new permissions: "Projekte & Wochenberichte ansehen" (view) and "… bearbeiten" (edit).
+- It adds a tile "Lena's Projects & Reports" (in English) with single sign-on (like the planner), plus two new permissions: "Projekte & Wochenberichte ansehen" (view) and "… bearbeiten" (edit).
 - These permissions are not given to admins automatically; they're given per person.
 - The task API also accepts a token, but only if `TASK_API_TOKEN` is set.
 - All 187 tests pass and the build works.
@@ -52,7 +52,7 @@ Both sides now share the same secret, so the intranet can tell your workspace wh
 ## Part 4: switch on the tile (you, in the intranet as admin)
 
 1. Open the intranet's admin area → tab **Tools**.
-2. Find **"Projects & reports"**:
+2. Find **"Lena's Projects & Reports"**:
    - **URL:** paste the address from Part 2, step 7.
    - **Status:** set it to **ACTIVE** (it was "COMING_SOON").
    - Save.
@@ -60,7 +60,7 @@ Both sides now share the same secret, so the intranet can tell your workspace wh
    - ✅ **Projekte & Wochenberichte ansehen**
    - ✅ **Projekte & Wochenberichte bearbeiten**
    - Save.
-4. Reload the intranet. The tile **Projects & reports** is there. Click it, and you're in.
+4. Reload the intranet. The tile **Lena's Projects & Reports** is there. Click it, and you're in.
 
 ## Sharing with other people
 
