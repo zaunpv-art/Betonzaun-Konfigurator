@@ -1249,6 +1249,16 @@ function kpi(label, value, sub, hero) {
   return `<div class="card kpi${hero ? ' hero' : ''}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`
 }
 
+// Same list as in the e-mail: the biggest campaigns across all channels
+function topCampaigns(r) {
+  const top = r.spend.channels.flatMap((ch) => (ch.topCampaigns ?? []).map((k) => ({ ...k, ch: ch.name })))
+    .sort((a, b) => b.spend - a.spend).slice(0, 8)
+  if (!top.length) return ''
+  return `<h3 class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 4px">Top campaigns</h3>
+    <table>${top.map((k) => `<tr><td>${esc(k.name)} <span class="muted" style="font-size:12px">${esc(k.ch)}</span></td>
+      <td class="n">${num(k.conversions, 1)} conv.</td><td class="n">${money(k.spend)}</td></tr>`).join('')}</table>`
+}
+
 function render(r) {
   current = r
   currency = r.currency || 'EUR'
@@ -1304,7 +1314,7 @@ function render(r) {
     .concat(r.spend.costs.map((c) => `<tr><td>${esc(c.category)} ${c.note ? `<span class="muted">${esc(c.note)}</span>` : ''} ${srcTag(c.source)}
       <button data-del-cost="${c.id}" title="Delete">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
   $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Cost</th></tr></thead>
-      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${money(r.spend.total)} ${arrow(r.change.spend, true)}</td></tr></tfoot></table>`
+      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${money(r.spend.total)} ${arrow(r.change.spend, true)}</td></tr></tfoot></table>` + topCampaigns(r)
     : '<p class="muted">No spend recorded for this period yet.</p>'
 
   const metrics = Object.entries(r.metrics || {})
@@ -1333,10 +1343,12 @@ function render(r) {
     return `<div class="topic" style="--c:${items[0].topic_color};margin:14px 0 4px"><h2 style="font-size:15px"><span>${esc(items[0].topic_label || 'No topic')}</span></h2><span class="muted">${items.length}</span></div>
     <table>${items.map((t) => `<tr style="--c:${t.topic_color}">
       <td>${t.company ? `<span class="co ${esc(t.company)}">${esc(t.company_label)}</span> ` : ''}<b>${esc(t.title)}</b>
-        ${t.comment_count_in_period ? `<div class="muted" style="font-size:12px">💬 ${t.comment_count_in_period} comment${t.comment_count_in_period === 1 ? '' : 's'}</div>` : ''}
-        ${t.steps_done_in_period.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_in_period.map(esc).join(', ')}</div>` : ''}</td>
+        ${t.steps_done_in_period.length ? `<div class="muted" style="font-size:12px">✓ ${t.steps_done_in_period.map(esc).join(', ')}</div>` : ''}
+        ${(t.comments_in_period ?? []).slice(0, 2).map((cm) => `<div class="muted" style="font-size:12px;margin-top:4px">💬 <b>${esc(cm.author || 'Someone')}</b>${cm.step ? ` on “${esc(cm.step)}”` : ''}: ${esc(cm.body.length > 160 ? cm.body.slice(0, 160) + '…' : cm.body)}</div>`).join('')}
+        ${t.comment_count_in_period > 2 ? `<div class="muted" style="font-size:12px">💬 ${t.comment_count_in_period} comments in total</div>` : ''}</td>
       <td style="width:34%"><div class="bar" style="margin:6px 0 2px"><i style="width:${t.progress.percent}%"></i></div>
-        <div class="muted" style="font-size:12px">${t.progress.percent} % · ${STATUS_LABEL[t.status]}</div></td></tr>`).join('')}</table>`
+        <div class="muted" style="font-size:12px">${t.progress.percent} % · ${t.progress.done}/${t.progress.total} steps · ${STATUS_LABEL[t.status]}</div>
+        ${t.progress.next_step && t.status !== 'done' ? `<div class="muted" style="font-size:12px">Next: ${esc(t.progress.next_step)}</div>` : ''}</td></tr>`).join('')}</table>`
   }).join('') : '<p class="muted">No active projects.</p>'
 
   $('updatesCard').hidden = !show('updates')
