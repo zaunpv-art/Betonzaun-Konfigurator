@@ -184,21 +184,24 @@ export function renderHtml(r, { logoSrc, banner = '' } = {}) {
     parts.push(h2('Spend'))
     const arrow = (n) => (n == null ? '' : ` <span style="font-size:11px;color:${n > 0 ? C.bad : n < 0 ? C.good : C.muted}">${n > 0 ? '▲' : n < 0 ? '▼' : ''}${esc(pct(n))}</span>`)
     const rows = r.spend.channels.map((ch) => `<tr>${td(`${esc(ch.name)} ${small(`(${SOURCE_LABEL[ch.source] ?? ch.source})`)}`)}
-      ${td(num(ch.clicks), true)}${td(num(ch.conversions, 1), true)}${td(money(ch.spend, c) + arrow(ch.change), true)}</tr>`)
+      ${td(num(ch.clicks), true)}${td(num(ch.conversions, 1), true)}${td(money(ch.conversionValue ?? 0, c), true)}${td(money(ch.spend, c) + arrow(ch.change), true)}</tr>`)
     for (const cost of r.spend.costs) {
-      rows.push(`<tr>${td(`${esc(cost.category)}${cost.note ? ' ' + small(esc(cost.note)) : ''}`)}${td('')}${td('')}${td(money(cost.amount, c), true)}</tr>`)
+      rows.push(`<tr>${td(`${esc(cost.category)}${cost.note ? ' ' + small(esc(cost.note)) : ''}`)}${td('')}${td('')}${td('')}${td(money(cost.amount, c), true)}</tr>`)
     }
+    const convValue = r.spend.channels.reduce((n, ch) => n + (ch.conversionValue ?? 0), 0)
     if (rows.length) {
       parts.push(`<table width="100%" cellspacing="0" cellpadding="0">
-        <tr>${th('Item')}${th('Clicks', 1)}${th('Conv.', 1)}${th('Cost', 1)}</tr>${rows.join('')}
+        <tr>${th('Item')}${th('Clicks', 1)}${th('Conv.', 1)}${th('Conv. value', 1)}${th('Cost', 1)}</tr>${rows.join('')}
         <tr><td colspan="3" style="font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:#fff;border-radius:10px 0 0 10px">Total</td>
+            <td style="text-align:right;font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:#fff">${money(convValue, c)}</td>
             <td style="text-align:right;font-size:14px;font-weight:800;padding:10px 8px;background:${C.ink};color:${C.accent};border-radius:0 10px 10px 0">${money(r.spend.total, c)}</td></tr>
-      </table>`)
+      </table>
+      <p style="font-size:12px;color:${C.muted};margin:6px 0 0">Conv. value = what the conversions are worth as reported by Google / Meta (their own attribution; an order can be counted by both).</p>`)
       const top = r.spend.channels.flatMap((ch) => (ch.topCampaigns ?? []).map((k) => ({ ...k, ch: ch.name })))
       if (top.length) {
         parts.push(`<p style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:${C.muted};margin:18px 0 4px">Top campaigns</p>
           <table width="100%" cellspacing="0" cellpadding="0">${top.map((k) =>
-            `<tr>${td(`${esc(k.name)} ${small(esc(k.ch))}`)}${td(num(k.conversions, 1) + ' Conv.', true)}${td(money(Number(k.spend), c), true)}</tr>`).join('')}</table>`)
+            `<tr>${td(`${esc(k.name)} ${small(esc(k.ch))}`)}${td(`<span style="white-space:nowrap">${num(k.conversions, 1)} Conv.</span>`, true)}${td(k.conversionValue ? money(Number(k.conversionValue), c) : '–', true)}${td(money(Number(k.spend), c), true)}</tr>`).join('')}</table>`)
       }
     } else {
       parts.push(`<p style="color:${C.muted}">No spend recorded for ${esc(thisName(r).replace('in ', ''))} yet.</p>`)
@@ -321,7 +324,7 @@ export function renderText(r) {
   if (has(r, 'sales') && s) lines.push(`Sales: ${num(s.orders)} orders, ${money(s.revenue, c)} (via configurator: ${num(s.configuratorOrders)}, ${money(s.configuratorRevenue, c)})`, '')
   if (has(r, 'spend')) {
     lines.push('Spend:',
-      ...r.spend.channels.map((ch) => `  ${ch.name}: ${money(ch.spend, c)} (${num(ch.clicks)} clicks, ${num(ch.conversions, 1)} Conv.) ${pct(ch.change)}`),
+      ...r.spend.channels.map((ch) => `  ${ch.name}: ${money(ch.spend, c)} (${num(ch.clicks)} clicks, ${num(ch.conversions, 1)} Conv. worth ${money(ch.conversionValue ?? 0, c)}) ${pct(ch.change)}`),
       ...r.spend.costs.map((x) => `  ${x.category}: ${money(x.amount, c)}${x.note ? ' – ' + x.note : ''}`),
       `  Total: ${money(r.spend.total, c)}`, '')
   }

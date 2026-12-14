@@ -1256,7 +1256,7 @@ function topCampaigns(r) {
   if (!top.length) return ''
   return `<h3 class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 4px">Top campaigns</h3>
     <table>${top.map((k) => `<tr><td>${esc(k.name)} <span class="muted" style="font-size:12px">${esc(k.ch)}</span></td>
-      <td class="n">${num(k.conversions, 1)} conv.</td><td class="n">${money(k.spend)}</td></tr>`).join('')}</table>`
+      <td class="n">${num(k.conversions, 1)} conv.</td><td class="n">${k.conversionValue ? money(k.conversionValue) : '–'}</td><td class="n">${money(k.spend)}</td></tr>`).join('')}</table>`
 }
 
 function render(r) {
@@ -1310,11 +1310,13 @@ function render(r) {
     </table>`
     : '<p class="muted">No sales data. Connect Shopify (see README) or let Claude report the figures.</p>'
 
-  const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.spend)} ${arrow(c.change, true)}</td></tr>`)
+  const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.conversionValue ?? 0)}</td><td class="n">${money(c.spend)} ${arrow(c.change, true)}</td></tr>`)
     .concat(r.spend.costs.map((c) => `<tr><td>${esc(c.category)} ${c.note ? `<span class="muted">${esc(c.note)}</span>` : ''} ${srcTag(c.source)}
-      <button data-del-cost="${c.id}" title="Delete">×</button></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
-  $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Cost</th></tr></thead>
-      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td class="n">${money(r.spend.total)} ${arrow(r.change.spend, true)}</td></tr></tfoot></table>` + topCampaigns(r)
+      <button data-del-cost="${c.id}" title="Delete">×</button></td><td></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
+  const convValue = r.spend.channels.reduce((n, c) => n + (c.conversionValue ?? 0), 0)
+  $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Conv. value</th><th class="n">Cost</th></tr></thead>
+      <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td style="text-align:right">${money(convValue)}</td><td class="n">${money(r.spend.total)} ${arrow(r.change.spend, true)}</td></tr></tfoot></table>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Conv. value = what the conversions are worth as reported by Google / Meta (their own attribution; an order can be counted by both).</p>` + topCampaigns(r)
     : '<p class="muted">No spend recorded for this period yet.</p>'
 
   const metrics = Object.entries(r.metrics || {})

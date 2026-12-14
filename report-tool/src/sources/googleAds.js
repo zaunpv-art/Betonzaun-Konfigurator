@@ -50,8 +50,8 @@ export async function fetchGoogleAds(start, { days = 7, c } = {}) {
   const [totals, campaigns] = await Promise.all([
     search(`SELECT metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions,
                    metrics.conversions_value FROM customer WHERE ${where}`, c, token),
-    search(`SELECT campaign.name, metrics.cost_micros, metrics.clicks, metrics.conversions
-              FROM campaign WHERE ${where} AND metrics.cost_micros > 0
+    search(`SELECT campaign.name, metrics.cost_micros, metrics.clicks, metrics.conversions,
+                   metrics.conversions_value FROM campaign WHERE ${where} AND metrics.cost_micros > 0
               ORDER BY metrics.cost_micros DESC LIMIT 5`, c, token),
   ])
   const sum = (rows, field) => rows.reduce((s, r) => s + Number(r.metrics?.[field] ?? 0), 0)
@@ -66,6 +66,7 @@ export async function fetchGoogleAds(start, { days = 7, c } = {}) {
       spend: Number(r.metrics?.costMicros ?? 0) / 1e6,
       clicks: Number(r.metrics?.clicks ?? 0),
       conversions: Number(r.metrics?.conversions ?? 0),
+      conversionValue: Number(r.metrics?.conversionsValue ?? 0),
     })),
   }
 }
