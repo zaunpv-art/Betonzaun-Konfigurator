@@ -156,7 +156,8 @@ export function createMcpServer(backend) {
       conversions: z.number().optional(), conversion_value: z.number().optional(),
       top_campaigns: z.array(z.object({
         name: z.string(), spend: z.number(), clicks: z.number().optional(), conversions: z.number().optional(),
-      })).optional(),
+        conversion_value: z.number().optional(),
+      })).optional().describe('Every campaign with spend in the period (spend, clicks, conversions, conversion value)'),
       summary: z.string().optional().describe('Short English summary: what went well, what not, next steps'),
       metrics: z.record(z.string(), z.union([z.number(), z.string()])).optional()
         .describe('Further figures for the report, e.g. {"CTR": "4,1 %", "CPC": 1.23}'),

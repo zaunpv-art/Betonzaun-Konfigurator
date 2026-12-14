@@ -52,7 +52,7 @@ export async function fetchGoogleAds(start, { days = 7, c } = {}) {
                    metrics.conversions_value FROM customer WHERE ${where}`, c, token),
     search(`SELECT campaign.name, metrics.cost_micros, metrics.clicks, metrics.conversions,
                    metrics.conversions_value FROM campaign WHERE ${where} AND metrics.cost_micros > 0
-              ORDER BY metrics.cost_micros DESC LIMIT 5`, c, token),
+              ORDER BY metrics.cost_micros DESC LIMIT 15`, c, token),
   ])
   const sum = (rows, field) => rows.reduce((s, r) => s + Number(r.metrics?.[field] ?? 0), 0)
   return {

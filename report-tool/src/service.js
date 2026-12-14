@@ -478,15 +478,15 @@ async function channelsFor(p, updates, errors, rc) {
     ch.conversions += Number(d.conversions ?? 0); ch.conversionValue += Number(d.conversion_value ?? 0)
     for (const k of Array.isArray(d.top_campaigns) ? d.top_campaigns : []) {
       const name = String(k.name ?? '').slice(0, 200)
-      const cur = ch.campaigns.get(name) ?? { name, spend: 0, conversions: 0, conversionValue: 0 }
-      cur.spend += Number(k.spend ?? 0); cur.conversions += Number(k.conversions ?? 0)
+      const cur = ch.campaigns.get(name) ?? { name, spend: 0, clicks: 0, conversions: 0, conversionValue: 0 }
+      cur.spend += Number(k.spend ?? 0); cur.clicks += Number(k.clicks ?? 0); cur.conversions += Number(k.conversions ?? 0)
       cur.conversionValue += Number(k.conversion_value ?? k.conversionValue ?? 0)
       ch.campaigns.set(name, cur)
     }
     byChannel.set(u.channel, ch)
   }
   for (const { campaigns, ...ch } of byChannel.values()) {
-    channels.push({ ...ch, spend: round2(ch.spend), topCampaigns: [...campaigns.values()].sort((a, b) => b.spend - a.spend).slice(0, 5) })
+    channels.push({ ...ch, spend: round2(ch.spend), topCampaigns: [...campaigns.values()].sort((a, b) => b.spend - a.spend).slice(0, 15) })
   }
   return channels
 }

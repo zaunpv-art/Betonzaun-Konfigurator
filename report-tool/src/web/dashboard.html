@@ -84,6 +84,8 @@
   th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 6px 4px; border-bottom: 1px solid var(--line); }
   td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
   td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.camp td { font-size: 13px; color: var(--muted); padding-top: 4px; padding-bottom: 4px; }
+  tr.camp td:first-child { padding-left: 18px; }
   tfoot td { font-weight: 800; border-bottom: 0; font-size: 15px; padding-top: 12px; }
   tfoot td.n { background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 6px 10px; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); margin-left: 4px; vertical-align: 1px; }
@@ -1249,16 +1251,6 @@ function kpi(label, value, sub, hero) {
   return `<div class="card kpi${hero ? ' hero' : ''}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`
 }
 
-// Same list as in the e-mail: the biggest campaigns across all channels
-function topCampaigns(r) {
-  const top = r.spend.channels.flatMap((ch) => (ch.topCampaigns ?? []).map((k) => ({ ...k, ch: ch.name })))
-    .sort((a, b) => b.spend - a.spend).slice(0, 8)
-  if (!top.length) return ''
-  return `<h3 class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 4px">Top campaigns</h3>
-    <table>${top.map((k) => `<tr><td>${esc(k.name)} <span class="muted" style="font-size:12px">${esc(k.ch)}</span></td>
-      <td class="n">${num(k.conversions, 1)} conv.</td><td class="n">${k.conversionValue ? money(k.conversionValue) : '–'}</td><td class="n">${money(k.spend)}</td></tr>`).join('')}</table>`
-}
-
 function render(r) {
   current = r
   currency = r.currency || 'EUR'
@@ -1310,13 +1302,17 @@ function render(r) {
     </table>`
     : '<p class="muted">No sales data. Connect Shopify (see README) or let Claude report the figures.</p>'
 
-  const rows = r.spend.channels.map((c) => `<tr><td>${esc(c.name)} ${srcTag(c.source)}</td><td class="n">${num(c.clicks)}</td><td class="n">${num(c.conversions, 1)}</td><td class="n">${money(c.conversionValue ?? 0)}</td><td class="n">${money(c.spend)} ${arrow(c.change, true)}</td></tr>`)
+  const val = (v) => (v ? money(v) : '–')
+  const rows = r.spend.channels.flatMap((c) => [
+    `<tr><td><b>${esc(c.name)}</b> ${srcTag(c.source)}</td><td class="n"><b>${num(c.clicks)}</b></td><td class="n"><b>${num(c.conversions, 1)}</b></td><td class="n"><b>${val(c.conversionValue)}</b></td><td class="n"><b>${money(c.spend)}</b> ${arrow(c.change, true)}</td></tr>`,
+    ...(c.topCampaigns ?? []).map((k) => `<tr class="camp"><td>${esc(k.name)}</td><td class="n">${k.clicks ? num(k.clicks) : '–'}</td><td class="n">${num(k.conversions ?? 0, 1)}</td><td class="n">${val(k.conversionValue)}</td><td class="n">${money(k.spend)}</td></tr>`),
+  ])
     .concat(r.spend.costs.map((c) => `<tr><td>${esc(c.category)} ${c.note ? `<span class="muted">${esc(c.note)}</span>` : ''} ${srcTag(c.source)}
       <button data-del-cost="${c.id}" title="Delete">×</button></td><td></td><td></td><td></td><td class="n">${money(c.amount)}</td></tr>`))
   const convValue = r.spend.channels.reduce((n, c) => n + (c.conversionValue ?? 0), 0)
-  $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Item</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Conv. value</th><th class="n">Cost</th></tr></thead>
+  $('spend').innerHTML = rows.length ? `<table><thead><tr><th>Channel / campaign</th><th class="n">Clicks</th><th class="n">Conv.</th><th class="n">Conv. value</th><th class="n">Cost</th></tr></thead>
       <tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Total</td><td style="text-align:right">${money(convValue)}</td><td class="n">${money(r.spend.total)} ${arrow(r.change.spend, true)}</td></tr></tfoot></table>
-      <p class="muted" style="font-size:12px;margin:6px 0 0">Conv. value = what the conversions are worth as reported by Google / Meta (their own attribution; an order can be counted by both).</p>` + topCampaigns(r)
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Conv. value = what the conversions are worth as reported by Google / Meta (their own attribution; an order can be counted by both).</p>`
     : '<p class="muted">No spend recorded for this period yet.</p>'
 
   const metrics = Object.entries(r.metrics || {})
