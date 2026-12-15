@@ -48,6 +48,7 @@ export function createMcpServer(backend) {
         'automatically on the schedule in get_report_settings with a reminder e-mail beforehand. When the user says what ' +
         'should be in the next report, save it with plan_report (highlights, sections, intro, projects). ' +
         'so figures, costs and updates always name the company; ask if it is unclear. ' +
+        'For a quick progress update to the boss ("what\'s going on", "recap of the last 2 days") use get_recap / send_recap. ' +
         'Look up ids with list_tasks / get_task; never guess them. Dates are YYYY-MM-DD, money in EUR. ' +
         'Write titles, steps, notes and summaries in English (the user does not speak German); keep German product and brand names.',
     },
@@ -221,6 +222,34 @@ export function createMcpServer(backend) {
     inputSchema: { ...REPORT_SHAPE, to: z.array(z.string().email()).optional() },
     annotations: { destructiveHint: false, openWorldHint: true },
   }, wrap(({ company, date, to, ...rest }) => backend.sendReport({ company, date, to, ...rest })))
+
+  const RECAP_SHAPE = {
+    days: z.number().int().min(1).max(92).optional().describe('The last N days including today (1 = today, default)'),
+    from: DATE.optional().describe('Or a range: first day'),
+    to: DATE.optional().describe('Or a range: last day (default today)'),
+    since_last: z.boolean().optional().describe('Everything since the last recap was sent'),
+    company: z.enum([...Object.keys(COMPANIES), 'all']).optional().describe('Only one company\'s projects (default: both)'),
+    intro: z.string().optional().describe('A short personal note at the top, e.g. "Hi Boris, …"'),
+    next: z.array(z.string()).max(10).optional().describe('Own "what\'s next" points, shown before the next steps from the projects'),
+    task_ids: z.array(z.number().int()).optional().describe('Only these projects'),
+  }
+
+  server.registerTool('get_recap', {
+    title: "What's going on – recap",
+    description: "The \"What's going on\" recap of the last few days as data: steps ticked off and comments per project, new " +
+      "and finished projects, what's next, running projects, what needs attention and what is due soon. Also who got " +
+      'the last recap (default_to). Show it to the user before sending.',
+    inputSchema: RECAP_SHAPE,
+    annotations: { readOnlyHint: true },
+  }, wrap((args) => backend.getRecap(args)))
+
+  server.registerTool('send_recap', {
+    title: "Send the \"What's going on\" recap",
+    description: 'E-mail the recap (with the animated doodle) now – only when the user asks for it. Without "to" it goes to ' +
+      'whoever got the last recap. Same options as get_recap.',
+    inputSchema: { ...RECAP_SHAPE, to: z.array(z.string().email()).optional() },
+    annotations: { destructiveHint: false, openWorldHint: true },
+  }, wrap((args) => backend.sendRecap(args)))
 
   server.registerTool('plan_report', {
     title: 'Plan the next scheduled report',

@@ -47,6 +47,8 @@ export const config = {
     // Who gets the reminder e-mail when the report settings name nobody and no owner has signed in yet
     reminderTo: env('REPORT_REMINDER_TO').split(',').map((s) => s.trim()).filter(Boolean),
   },
+  // Who gets the "What's going on" recap when nobody has been sent one yet
+  recapTo: env('RECAP_TO').split(',').map((s) => s.trim()).filter(Boolean),
   smtp: {
     host:   env('SMTP_HOST'),
     port:   Number(env('SMTP_PORT', '587')),

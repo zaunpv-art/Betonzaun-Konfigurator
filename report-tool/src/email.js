@@ -371,6 +371,9 @@ function getTransport() {
   })
   return transport
 }
+/** Send any e-mail from the configured sender */
+export const sendMail = (msg) => getTransport().sendMail({ from: config.smtp.from, ...msg })
+
 /** For tests: replace the SMTP transport */
 export function setTransport(t) { transport = t }
 

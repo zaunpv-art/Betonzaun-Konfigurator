@@ -27,17 +27,23 @@ import { breakdownAvailable, breakdownTask } from './breakdown.js'
 import { exchangeTicket, launchUrl, makeSession, readSession, sameOrigin, sessionCookie, ssoConfigured } from './sso.js'
 import { ALL, listPeople, permsFor, recordSignIn, updatePerson } from './people.js'
 import * as files from './files.js'
+import * as recap from './recap.js'
 
 const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url), 'utf8')
 // Public: the logo has to load without a login (e-mail clients, login prompt)
 const ASSETS = {
+  '/recap-doodle.gif': readFileSync(new URL('./web/recap-doodle.gif', import.meta.url)),
   '/logo.png': readFileSync(new URL('./web/logo.png', import.meta.url)),
   '/logo-light.png': readFileSync(new URL('./web/logo-light.png', import.meta.url)),
   '/logo-betonga.png': readFileSync(new URL('./web/logo-betonga.png', import.meta.url)),
   '/logo-betonga-light.png': readFileSync(new URL('./web/logo-betonga-light.png', import.meta.url)),
   '/logo-betonga.svg': readFileSync(new URL('./web/logo-betonga.svg', import.meta.url)),
 }
-const backend = { ...service, ...reportAdmin, sendReport }
+const backend = {
+  ...service, ...reportAdmin, sendReport,
+  getRecap: (o) => ({ ...recap.buildRecap(o), default_to: recap.recapRecipients(), last: recap.lastRecap(o.company && o.company !== 'all' ? o.company : '') }),
+  sendRecap: recap.sendRecap,
+}
 
 /** Report options from a query string: period, date|week, start, end, sections (comma list), tasks_only */
 const reportQuery = (q) => ({
@@ -137,6 +143,8 @@ function required(m, p, session) {
     const f = getDb().prepare('SELECT uploader_id FROM files WHERE id = ?').get(Number(file[1]))
     return f && f.uploader_id === session.id ? 'files' : 'delete'
   }
+  if (p === '/api/recap/preview') return null
+  if (p === '/api/recap/send') return 'report'
   if (p.startsWith('/api/report') || /^\/api\/(updates|costs)(\/|$)/.test(p)) return 'report'
   return 'people'
 }
@@ -182,7 +190,7 @@ async function route(req, res) {
 
   if (p === '/health') return send(res, 200, { ok: true })
   if (req.method === 'GET' && ASSETS[p]) {
-    res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
+    res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : p.endsWith('.gif') ? 'image/gif' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
     return res.end(ASSETS[p])
   }
 
@@ -254,6 +262,18 @@ async function route(req, res) {
     const report = await reportFromQuery(q, q.company || 'wattstone')
     return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
   }
+
+  // "What's going on" recap for the boss (last N days, sent by hand)
+  if (m === 'GET' && p === '/api/recap') {
+    return send(res, 200, { ...recap.buildRecap(recapQuery(q)), default_to: recap.recapRecipients(), last: recap.lastRecap(q.company && q.company !== 'all' ? q.company : '') })
+  }
+  if (m === 'GET' && p === '/recap/preview') return send(res, 200, recap.renderRecapHtml(recap.buildRecap(recapQuery(q)), { doodleSrc: '/recap-doodle.gif' }), 'text/html; charset=utf-8')
+  if (m === 'POST' && p === '/api/recap/preview') {
+    const r = recap.buildRecap(await readBody(req))
+    return send(res, 200, { subject: recap.recapSubject(r), html: recap.renderRecapHtml(r, { doodleSrc: '/recap-doodle.gif' }), stats: r.stats, period: r.period })
+  }
+  if (m === 'POST' && p === '/api/recap/send') return send(res, 200, await recap.sendRecap(await readBody(req)))
+  if (m === 'GET' && p === '/api/recaps') return send(res, 200, recap.sentRecaps())
 
   if (m === 'GET' && p === '/api/report') return send(res, 200, await reportFromQuery(q))
   if (m === 'GET' && p === '/api/sections') return send(res, 200, SECTIONS)
@@ -349,6 +369,12 @@ async function route(req, res) {
   return send(res, 404, { error: 'Not found' })
 }
 
+/** Recap options from a query string */
+const recapQuery = (q) => ({
+  company: q.company, days: q.days, from: q.from, to: q.to, since_last: q.since_last === 'true',
+  intro: q.intro, next: q.next, task_ids: q.task_ids ? q.task_ids.split(',').map(Number) : undefined,
+})
+
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 function page(title, text) {
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
@@ -359,7 +385,7 @@ const READONLY_DASHBOARD = DASHBOARD.replace('<body data-theme="neutral">', '<bo
 
 async function routeReadOnly(p, q, res, session = null) {
   if (ASSETS[p]) {
-    res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
+    res.writeHead(200, { 'Content-Type': p.endsWith('.svg') ? 'image/svg+xml' : p.endsWith('.gif') ? 'image/gif' : 'image/png', 'Cache-Control': 'public, max-age=86400' })
     return res.end(ASSETS[p])
   }
   if (p === '/') return send(res, 200, READONLY_DASHBOARD, 'text/html; charset=utf-8')

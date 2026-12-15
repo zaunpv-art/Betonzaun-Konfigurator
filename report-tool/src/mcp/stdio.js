@@ -40,6 +40,8 @@ const remote = {
   addCost: (input) => call('POST', '/api/costs', input),
   buildReport: (date, company, o = {}) => call('POST', '/api/report/build', { company, date, ...o }),
   sendReport: (input) => call('POST', '/api/report/send', input),
+  getRecap: (o = {}) => call('GET', `/api/recap${qs({ company: o.company, days: o.days, from: o.from, to: o.to, since_last: o.since_last })}`),
+  sendRecap: (input) => call('POST', '/api/recap/send', input),
   planReport: (input) => call('PUT', '/api/report-plan', input),
   getReportSettings: (company) => call('GET', `/api/report-settings/${company}`),
   updateReportSettings: (company, input) => call('PUT', `/api/report-settings/${company}`, input),

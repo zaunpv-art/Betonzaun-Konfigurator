@@ -286,6 +286,21 @@
   body.readonly .cops, body.readonly .projops, body.readonly [data-act=edit], body.readonly #sendBtn,
   body.readonly #view-bericht details.add, body.readonly .upload, body.readonly .ownersonly, body.readonly #planCard, body.readonly [data-del-cost], body.readonly [data-del-update] { display: none !important; }
   body.readonly ol.steps li .chk { pointer-events: none; }
+  /* "What's going on" recap */
+  .recap { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .recap { grid-template-columns: 1fr; } }
+  .recap .card { display: grid; gap: 12px; }
+  .recap label { font-size: 12px; font-weight: 700; color: var(--muted); display: grid; gap: 4px; }
+  .recap textarea { min-height: 70px; }
+  .recap input, .recap textarea, .recap select { width: 100%; min-width: 0; }
+  .recap .periods { display: flex; flex-wrap: wrap; gap: 6px; }
+  .recap .periods .chip { margin: 0; }
+  .recap .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .recap .subject { font-weight: 700; font-size: 13px; padding: 10px 12px; background: var(--bg); border-radius: 10px; }
+  .recap .preview { padding: 0; overflow: hidden; gap: 0; }
+  .recap .preview .pbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .recap iframe { width: 100%; height: 1400px; border: 0; display: block; background: #f7f5f2; }
+  .recap .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   body.readonly .desc.muted { display: none; }
   .addcomment textarea { min-height: 38px; }
   .projops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
@@ -329,6 +344,7 @@
     <a href="#alle" data-tab="alle">All</a>
     <a href="#wattstone" data-tab="wattstone">Wattstone GmbH</a>
     <a href="#betonga" data-tab="betonga">Betonga GmbH</a>
+    <a href="#recap" data-tab="recap" id="recapTab" class="ownersonly">What's going on</a>
     <a href="#people" data-tab="people" id="peopleTab" hidden>People</a>
   </nav>
 </div></div>
@@ -498,6 +514,52 @@
   </section>
 </section>
 
+<!-- ═══════════════ What's going on (recap e-mail) ═══════════════ -->
+<section class="view" id="view-recap" hidden>
+  <header>
+    <div>
+      <div class="eyebrow">Recap e-mail for the boss</div>
+      <h1><span class="hl">What's going on</span></h1>
+      <div class="range">Done, what's next and what's running, for the last few days, built from the projects here. You choose the days, add a note, check the preview and send it.</div>
+    </div>
+  </header>
+  <div class="recap">
+    <section class="card">
+      <label>Period
+        <div class="periods" id="rcPeriods">
+          <button type="button" class="chip" data-days="1">Today</button>
+          <button type="button" class="chip on" data-days="2">Last 2 days</button>
+          <button type="button" class="chip" data-days="3">Last 3 days</button>
+          <button type="button" class="chip" data-days="7">Last week</button>
+          <button type="button" class="chip" data-days="last" id="rcSinceLast" hidden>Since the last recap</button>
+          <button type="button" class="chip" data-days="custom">Choose dates</button>
+        </div>
+      </label>
+      <div class="dates" id="rcDates" hidden>
+        <label>From <input type="date" id="rcFrom"></label>
+        <label>To <input type="date" id="rcTo"></label>
+      </div>
+      <label>Projects of
+        <select id="rcCompany"><option value="">Both companies</option><option value="wattstone">Wattstone GmbH</option><option value="betonga">Betonga GmbH</option></select>
+      </label>
+      <label>Personal note at the top <textarea id="rcIntro" placeholder="Hi Boris, here's a quick update on the last two days…"></textarea></label>
+      <label>What's next – your own points, one per line <span class="hint">(shown before the next steps from the projects)</span>
+        <textarea id="rcNext" placeholder="Test a B2B order through checkout&#10;Fix the outdated discount texts"></textarea></label>
+      <label>To <input id="rcTo_" type="text" placeholder="name@company.de, …"></label>
+      <div class="actions">
+        <button class="primary" type="button" id="rcSend">Send recap</button>
+        <button type="button" id="rcOpen">Open preview in a new tab</button>
+      </div>
+      <div class="hint" id="rcLast"></div>
+    </section>
+    <section class="card preview">
+      <div class="pbar"><span>Preview – this is how the e-mail looks</span><span id="rcStats"></span></div>
+      <div class="subject" id="rcSubject" style="margin:12px 14px"></div>
+      <iframe id="rcFrame" title="Recap e-mail preview"></iframe>
+    </section>
+  </div>
+</section>
+
 <!-- ═══════════════ People ═══════════════ -->
 <section class="view" id="view-people" hidden>
   <header>
@@ -637,7 +699,9 @@ function showTab() {
   if (tab === 'bericht') { tab = 'wattstone'; sub = 'bericht' }
   if (tab === 'betonzaun') tab = 'betonga'
   if (tab === 'people') return showPeople()
+  if (tab === 'recap') return showRecap()
   $('view-people').hidden = true
+  $('view-recap').hidden = true
   if (!TABS[tab]) tab = localStorage.getItem('lastTab') || 'alle'
   if (!TABS[tab]) tab = 'alle'
   localStorage.setItem('lastTab', tab)
@@ -1396,7 +1460,7 @@ async function showPeople() {
   document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === 'people'))
   document.body.dataset.theme = 'neutral'
   $('subnav').hidden = true
-  for (const v of ['view-projekte', 'view-bericht']) $(v).hidden = true
+  for (const v of ['view-projekte', 'view-bericht', 'view-recap']) $(v).hidden = true
   $('view-people').hidden = false
   document.title = 'People · Projects & reports'
   try {
@@ -1439,6 +1503,74 @@ $('peopleTable').addEventListener('click', async (e) => {
     people.people = people.people.map((x) => x.id === p.id ? p : x)
     renderPeople(); toast(blocked ? `${p.name} can no longer open the workspace` : `${p.name} has access again`)
   } catch (err) { fail(err) }
+})
+
+// ═══════════════ What's going on (recap e-mail) ═══════════════
+const recap = { days: '2', loaded: false }
+function recapOpts() {
+  const o = { company: $('rcCompany').value || undefined, intro: $('rcIntro').value, next: $('rcNext').value }
+  if (recap.days === 'last') o.since_last = true
+  else if (recap.days === 'custom') { o.from = $('rcFrom').value || undefined; o.to = $('rcTo').value || undefined }
+  else o.days = Number(recap.days)
+  return o
+}
+async function showRecap() {
+  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === 'recap'))
+  document.body.dataset.theme = 'neutral'
+  $('subnav').hidden = true
+  for (const v of ['view-projekte', 'view-bericht', 'view-people']) $(v).hidden = true
+  $('view-recap').hidden = false
+  document.title = "What's going on · Projects & reports"
+  $('topbarText').innerHTML = 'Recap e-mail – <b>sent only when you press Send</b>'
+  if (!recap.loaded) {
+    try {
+      const r = await api('GET', 'api/recap?days=1')
+      recap.loaded = true
+      $('rcTo_').value = (r.default_to || []).join(', ')
+      if (!$('rcFrom').value) { $('rcFrom').value = r.period.from; $('rcTo').value = r.period.to }
+      showLastRecap(r.last)
+    } catch (e) { fail(e) }
+  }
+  previewRecap()
+}
+function showLastRecap(last) {
+  $('rcSinceLast').hidden = !last
+  $('rcLast').textContent = last ? `Last recap: ${new Date(last.sent_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} to ${last.recipients}` : 'No recap sent yet.'
+}
+async function previewRecap() {
+  clearTimeout(previewRecap.t)
+  previewRecap.t = setTimeout(async () => {
+    try {
+      const r = await api('POST', 'api/recap/preview', recapOpts())
+      $('rcSubject').textContent = r.subject
+      $('rcStats').textContent = `${r.period.range} · ${r.stats.steps_done} steps done`
+      $('rcFrame').srcdoc = r.html
+      const q = new URLSearchParams(Object.entries(recapOpts()).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))
+      recap.openUrl = `${BASE}recap/preview?${q}`
+    } catch (e) { $('rcSubject').textContent = e.message }
+  }, 250)
+}
+$('rcPeriods').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-days]')
+  if (!b) return
+  recap.days = b.dataset.days
+  $('rcPeriods').querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b))
+  $('rcDates').hidden = recap.days !== 'custom'
+  previewRecap()
+})
+$('rcOpen').addEventListener('click', () => recap.openUrl && window.open(recap.openUrl, '_blank', 'noopener'))
+for (const id of ['rcCompany', 'rcIntro', 'rcNext', 'rcFrom', 'rcTo']) $(id).addEventListener('input', previewRecap)
+$('rcSend').addEventListener('click', async () => {
+  const to = $('rcTo_').value.split(/[,;\s]+/).filter(Boolean)
+  if (!to.length) return alert('Who should get it? Fill in "To".')
+  if (!confirm(`Send "${$('rcSubject').textContent}" to ${to.join(', ')}?`)) return
+  $('rcSend').disabled = true
+  try {
+    const r = await api('POST', 'api/recap/send', { ...recapOpts(), to })
+    toast(`Recap sent to ${r.recipients.join(', ')}`)
+    const s = await api('GET', 'api/recap?days=1')
+    showLastRecap(s.last)
+  } catch (e) { fail(e) } finally { $('rcSend').disabled = false }
 })
 
 // ─── Start ──────────────────────────────────────────────────────────────────

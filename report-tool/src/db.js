@@ -156,6 +156,18 @@ export function getDb() {
       created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
 
+    -- "What's going on" recap e-mails: what they covered and who got them
+    CREATE TABLE IF NOT EXISTS recaps (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      company    TEXT NOT NULL DEFAULT '',
+      since      TEXT NOT NULL,
+      until      TEXT NOT NULL,
+      recipients TEXT NOT NULL,
+      subject    TEXT NOT NULL DEFAULT '',
+      data       TEXT NOT NULL DEFAULT '{}',
+      sent_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_files_task       ON files(task_id);
     CREATE INDEX IF NOT EXISTS idx_task_events_task ON task_events(task_id);
     CREATE INDEX IF NOT EXISTS idx_subtasks_task    ON subtasks(task_id, position);
