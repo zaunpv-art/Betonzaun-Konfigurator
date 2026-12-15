@@ -7,6 +7,7 @@
  * everything since the last recap was sent.
  */
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { config } from './config.js'
 import { getDb } from './db.js'
 import { addDays, daysBetween, isDateStr, localDate, localMidnightISO } from './dates.js'
@@ -263,6 +264,8 @@ function runningRow(t) {
 /** doodleSrc: 'cid:…' when sent (embedded), a URL for the browser preview */
 export function renderRecapHtml(r, { doodleSrc } = {}) {
   doodleSrc ??= `${config.publicUrl}/recap-doodle.gif`
+  // A new doodle gets a new address, so browsers don't show a cached old one
+  if (!doodleSrc.startsWith('cid:')) doodleSrc += `?v=${DOODLE_VERSION}`
   const rows = []
   if (r.intro) rows.push(`<tr><td style="padding:18px 0 0;font-size:15px;line-height:1.6;color:${C.ink};white-space:pre-wrap">${esc(r.intro)}</td></tr>`)
 
@@ -358,6 +361,7 @@ export function renderRecapText(r) {
 }
 
 let doodle
+const DOODLE_VERSION = createHash('sha1').update(readFileSync(new URL('./web/recap-doodle.gif', import.meta.url))).digest('hex').slice(0, 8)
 const doodleAttachment = () => ({
   filename: 'whats-going-on.gif', cid: 'doodle@recap',
   content: (doodle ??= readFileSync(new URL('./web/recap-doodle.gif', import.meta.url))),
