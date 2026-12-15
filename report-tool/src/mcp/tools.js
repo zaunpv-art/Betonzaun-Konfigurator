@@ -229,7 +229,7 @@ export function createMcpServer(backend) {
     to: DATE.optional().describe('Or a range: last day (default today)'),
     since_last: z.boolean().optional().describe('Everything since the last recap was sent'),
     company: z.enum([...Object.keys(COMPANIES), 'all']).optional().describe('Only one company\'s projects (default: both)'),
-    intro: z.string().optional().describe('A short personal note at the top, e.g. "Hi Boris, …"'),
+    intro: z.string().optional().describe('A short personal note at the top (only when the user gives one)'),
     next: z.array(z.string()).max(10).optional().describe('Own "what\'s next" points, shown before the next steps from the projects'),
     task_ids: z.array(z.number().int()).optional().describe('Only these projects'),
   }

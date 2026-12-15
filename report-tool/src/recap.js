@@ -185,7 +185,7 @@ export const recapSubject = (r) => {
 
 // Colours from the doodle: warm paper, dark-brown ink, coffee
 const C = {
-  bg: '#f7f5f2', card: '#ffffff', ink: '#2a2320', muted: '#6b625b', line: '#e9e4de', accent: '#d08a68',
+  bg: '#ffffff', card: '#ffffff', ink: '#2a2320', muted: '#6b625b', line: '#e9e4de', accent: '#d08a68',
   soft: '#f3ece6', good: '#2f8f4e', bad: '#c8453b', bar: '#e9e4de',
 }
 const FONT = "Nunito,'Segoe UI',-apple-system,Roboto,Helvetica,Arial,sans-serif"
@@ -310,12 +310,14 @@ export function renderRecapHtml(r, { doodleSrc } = {}) {
 <body style="margin:0;padding:0;background:${C.bg};font-family:${FONT};color:${C.ink};-webkit-text-size-adjust:100%">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${C.bg}"><tr><td align="center" style="padding:16px 12px 28px">
 <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;font-family:${FONT}">
-  <tr><td><img src="${esc(doodleSrc)}" width="600" alt="A doodle of a girl typing on her laptop with headphones on, a coffee and her dog next to her" style="display:block;width:100%;max-width:600px;height:auto;border:0"></td></tr>
-  <tr><td style="padding:10px 0 0">
-    <div style="font-size:12px;font-weight:800;color:${C.accent};text-transform:uppercase;letter-spacing:.08em">${esc(r.company_name)} · ${esc(r.period.label)}</div>
-    <div style="font-size:32px;font-weight:800;color:${C.ink};letter-spacing:-.02em;line-height:1.15;margin-top:4px">What's going on</div>
-    <div style="font-size:14px;color:${C.muted};margin-top:4px">${esc(r.period.range)}</div>
-  </td></tr>
+  <tr><td style="padding:6px 0 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr>
+    <td style="vertical-align:middle;padding-right:12px">
+      <div style="font-size:12px;font-weight:800;color:${C.accent};text-transform:uppercase;letter-spacing:.08em">${esc(r.company_name)} · ${esc(r.period.label)}</div>
+      <div style="font-size:30px;font-weight:800;color:${C.ink};letter-spacing:-.02em;line-height:1.15;margin-top:4px">What's going on</div>
+      <div style="font-size:14px;color:${C.muted};margin-top:4px">${esc(r.period.range)}</div>
+    </td>
+    <td width="200" style="width:200px;vertical-align:middle" align="right"><img src="${esc(doodleSrc)}" width="200" alt="A doodle of a girl typing on her laptop with headphones on, a coffee and her dog next to her" style="display:block;width:200px;max-width:200px;height:auto;border:0"></td>
+  </tr></table></td></tr>
   ${rows.join('\n')}
   <tr><td style="padding:16px 0 0;font-size:12px;color:${C.muted};text-align:center;line-height:1.5">Sent from the projects workspace · ${esc(dmy(localDate()))}</td></tr>
 </table></td></tr></table></body></html>`

@@ -27,7 +27,7 @@ test('recap: done steps, new projects, next steps and sending', async () => {
   svc.updateSubtask(a.subtasks[0].id, { status: 'done' })
   svc.addComment(a.id, { body: 'Products list is ready', author: 'Lena' })
 
-  const r = recap.buildRecap({ days: 2, intro: 'Hi Boris', next: '- Ask the printer for prices\n' })
+  const r = recap.buildRecap({ days: 2, intro: 'Quick update', next: '- Ask the printer for prices\n' })
   assert.equal(r.period.days, 2)
   assert.equal(r.period.to, localDate())
   assert.equal(r.period.from, addDays(localDate(), -1))

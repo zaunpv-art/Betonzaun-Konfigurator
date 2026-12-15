@@ -15,7 +15,8 @@ const { GIFEncoder, quantize, applyPalette } = gifenc
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 
-const WIDTH = 600 // the e-mail's content width
+const WIDTH = 440 // shown at 220 px next to the headline: 2× for sharp screens
+const VIEWBOX = '150 70 720 390' // mug to clock, without the empty floor on the sides
 const LOOP = 6.4 // seconds
 const FPS = 12.5 // 80 ms a frame (GIF delays are in 1/100 s)
 const FRAMES = Math.round(LOOP * FPS)
@@ -33,17 +34,18 @@ const FIT = `
   .wag{animation-duration:.32s!important}                  /* .3 */
   .blink{animation-duration:6.4s!important}                /* 4.5 */
   header,footer{display:none!important} main{padding:0!important;max-width:none!important}
-  body{margin:0}`
+  body{margin:0} :root{--bg:#ffffff!important}`
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: WIDTH, height: 400 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' })
 await page.goto(new URL('./recap-doodle.html', import.meta.url).href)
 await page.addStyleTag({ content: FIT })
-await page.evaluate(() => {
+await page.evaluate((vb) => {
+  document.getElementById('art').setAttribute('viewBox', vb)
   document.querySelector('#boil animate').setAttribute('dur', '.24s') // 3 wobbles, 80 ms each
   document.getAnimations().forEach((a) => a.pause())
   document.getElementById('art').pauseAnimations()
-})
+}, VIEWBOX)
 const art = page.locator('#art')
 const box = await art.boundingBox()
 const height = Math.round(box.height)
