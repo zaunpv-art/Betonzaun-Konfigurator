@@ -25,7 +25,7 @@ button.link{border:0;background:none;padding:8px;text-decoration:underline;color
 #desks{position:absolute;inset:0;pointer-events:none}
 #desks button{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;display:grid;grid-template-columns:9px auto;align-items:center;justify-content:start;column-gap:7px;min-height:32px;padding:5px 12px;border-radius:12px;text-align:left;background:var(--panel);border-color:var(--edge);font-size:14px;line-height:1.2;white-space:nowrap}
 #desks button:hover{background:var(--over)}#desks i{width:9px;height:9px;border-radius:9px}#desks span{grid-column:1/3;font-size:13px;color:var(--soft);font-weight:500}
-#scene.flat{height:auto}#scene.flat #cv{display:none}#scene.flat #desks{position:static;display:flex;flex-wrap:wrap;gap:10px;padding:24px max(16px,3vw)}#scene.flat #desks button{position:static;visibility:visible;transform:none!important;min-height:44px}
+#scene:not(.flat) #desks button:not(:focus-visible){opacity:0;pointer-events:none}#scene.flat{height:auto}#scene.flat #cv{display:none}#scene.flat #desks{position:static;display:flex;flex-wrap:wrap;gap:10px;padding:24px max(16px,3vw)}#scene.flat #desks button{position:static;visibility:visible;transform:none!important;min-height:44px}
 #tools{position:absolute;right:16px;top:16px;display:flex;gap:8px}#tools button{background:var(--panel)}#tools .z{width:44px;padding:0;font-size:20px}#tools button[aria-pressed=true]{background:var(--go)}
 #build{position:absolute;left:16px;top:26px;color:var(--soft)}
 #msg{position:absolute;inset:auto 16px 24px;margin:auto;max-width:440px;background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:16px;text-align:center}
@@ -178,21 +178,30 @@ function person(w,i){const g=new THREE.Group(),[sh,hr,sk]=look(w),S=std(sh,.8),K
 const plant=(g,x,z,s=1)=>{const p=new THREE.Group();p.position.set(x,0,z);p.scale.setScalar(s);add(p,cyl(.2,.15,.38),M.pot,0,.19,0);for(let i=0;i<9;i++){const a=i*2.4,h=.6+(i*37%10)/16,o=add(p,geo('leaf',()=>new THREE.SphereGeometry(.13,10,8)),M.leaf,Math.cos(a)*.17,.34+h*.6,Math.sin(a)*.17);o.scale.set(.55,2.3,.22);o.rotation.set(Math.sin(a)*.5,-a,-Math.cos(a)*.5)}g.add(p)};
 
 const CEIL=9.4;
+/* nameplate on the desk front: name, and the role on one or two lines */
+const PW=2.4,PH=.86;
+function plate(w){return canvas(1024,367,(g,W,H)=>{g.fillStyle='#18211d';g.fillRect(0,0,W,H);g.textAlign='center';g.textBaseline='middle';
+ const fit=(t,px,f)=>{do g.font=f.replace('$',px);while(g.measureText(t).width>W-70&&(px-=4)>30);return px};
+ const role=w.role||'',f='700 $px Manrope,sans-serif';let ls=[role],px=fit(role,116,f);
+ if(px<112&&role.includes(' ')){const ws=role.split(' ');let best=null;for(let i=1;i<ws.length;i++){const a=[ws.slice(0,i).join(' '),ws.slice(i).join(' ')],m=Math.max(a[0].length,a[1].length);if(!best||m<best.m)best={a,m}}ls=best.a;px=Math.min(...ls.map(t=>fit(t,100,f)))}
+ const two=ls.length>1;g.fillStyle='#fff';fit(w.name,two?158:196,'$px '+F);g.fillText(w.name,W/2,two?86:120);
+ g.fillStyle='#f3cf57';g.font=f.replace('$',px);ls.forEach((t,i)=>g.fillText(t,W/2,(two?199:262)+i*98))})}
 /* one station per worker */
 function station(w,i,x,z,y,a){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=-a;
  add(g,box(3,.05,2.9,.02),M.plat,0,.025,0);const led=glow('#fff');
  for(const[a,b,c,d]of[[3,.035,0,1.45],[3,.035,0,-1.45],[.035,2.9,1.5,0],[.035,2.9,-1.5,0]])add(g,box(a,.02,b),led,c,.06,d);
  const pool=addv(halo,'#fff',.3),pl=add(g,geo('pool',()=>new THREE.PlaneGeometry(4.6,4.4)),pool,0,.065,0);pl.rotation.x=-1.5708;
- add(g,box(2,.055,.85,.02),M.desk,0,.76,.28);for(const s of[-1,1])add(g,box(.05,.7,.75),M.black,s*.93,.4,.28);add(g,box(1.8,.42,.03),M.dark,0,.5,.62);add(g,box(1.8,.018,.02),LED,0,.725,.645);
+ add(g,box(2,.055,.85,.02),M.desk,0,.76,.28);for(const s of[-1,1])add(g,box(.05,.7,.75),M.black,s*.93,.4,.28);add(g,box(PW+.08,PH+.06,.05,.02),M.black,0,.5,.72);const nameM=new THREE.MeshBasicMaterial({map:plate(w),toneMapped:false});add(g,geo('plate',()=>new THREE.PlaneGeometry(PW,PH)),nameM,0,.5,.748);add(g,box(PW,.035,.02),led,0,.09,.752);
  const mo=new THREE.Group();mo.position.set(.6,.79,.4);mo.rotation.y=2.62;add(mo,box(.24,.015,.18),M.black,0,.01,0);add(mo,cyl(.018,.018,.26),M.black,0,.13,-.03);add(mo,box(.82,.46,.03,.012),M.black,0,.42,0);const mapM=new THREE.MeshBasicMaterial({map:art(w),toneMapped:false});const sg=geo('scr',()=>new THREE.PlaneGeometry(.78,.42));add(mo,sg,mapM,0,.42,.018);add(mo,box(.3,.012,.01),LED,0,.42,-.02);g.add(mo);
  add(g,box(.42,.018,.14,.006),M.black,0,.797,.12);add(g,cyl(.038,.032,.09),M.paper,-.34,.835,.36);
  const files=[];for(let k=0;k<8;k++)files.push(add(g,box(.3,.022,.22,.005),k%2?M.paper:std(look(w)[0],.7),-.72+(k%3)*.012,.8+k*.026,.26));
  add(g,box(.52,.09,.5,.04),M.dark,0,.47,-.42);const bk=add(g,box(.5,.62,.07,.035),M.dark,0,.86,-.7);bk.rotation.x=-.08;add(g,cyl(.03,.03,.32),M.metal,0,.27,-.42);for(let k=0;k<5;k++){const a=k*1.2566,o=add(g,box(.3,.03,.05),M.metal,Math.cos(a)*.14,.1,-.42+Math.sin(a)*.14);o.rotation.y=-a}
  const p=person(w,i);p.g.position.set(0,0,-.42);g.add(p.g);
- const sx=0,sz=-1.28;add(g,box(2.3,1.3,.05,.02),M.black,sx,2.12,sz);add(g,geo('big',()=>new THREE.PlaneGeometry(2.2,1.2375)),mapM,sx,2.12,sz+.028);for(const s of[-1,1])add(g,box(.04,1.5,.04),M.black,s*.9,.77,sz);add(g,box(2.3,.018,.02),LED,sx,1.455,sz+.02);
+ /* big screen: low enough that the row behind stays visible */
+ const sy=1.72,sz=-1.28;add(g,box(1.9,1.08,.05,.02),M.black,0,sy,sz);add(g,geo('big',()=>new THREE.PlaneGeometry(1.8,1.0125)),mapM,0,sy,sz+.028);for(const s of[-1,1])add(g,box(.04,1.25,.04),M.black,s*.75,.64,sz);add(g,box(1.9,.018,.02),LED,0,sy-.555,sz+.02);
  const H=CEIL-.35-y,be=new THREE.Group();be.position.set(0,H,-.1);const bm=add(be,geo('beam',()=>new THREE.CylinderGeometry(.1,1.35,1,32,1,true)),beamM,0,-H/2,0);bm.scale.y=H;bm.renderOrder=3;g.add(be);add(g,cyl(.14,.18,.24),M.black,0,H+.05,-.1);add(g,cyl(.13,.13,.02),LED,0,H-.08,-.1);
  const hit=add(g,geo('hit',()=>new THREE.BoxGeometry(2.6,2.8,2.6)),new THREE.MeshBasicMaterial({visible:false}),0,1.4,0);hit.userData.id=w.id;
- return{id:w.id,g,led,pool,p,files,hit,be,tex:mapM.map,x,z,y,a}}
+ return{id:w.id,g,nameM,led,pool,p,files,hit,be,tex:mapM.map,x,z,y,a}}
 
 /* room */
 const hemi=new THREE.HemisphereLight('#fff','#000',1),key=new THREE.DirectionalLight('#fff',2),pts=[0,1,2,3].map(()=>new THREE.PointLight('#fff',10,22,1.7));
@@ -208,10 +217,11 @@ const sector=(r0,r1,sp,h)=>{const s=new THREE.Shape(),a=Math.PI/2-sp,b=Math.PI/2
 const arcLed=(r,sp)=>{const g=new THREE.RingGeometry(r,r+.035,96,1,Math.PI/2-sp,sp*2);g.rotateX(-1.5708);return g};
 const blob=new THREE.SphereGeometry(1,22,16);{const p=blob.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.1*Math.sin(x*7+y*3)*Math.cos(z*6+y*5)+.06*Math.sin(x*15+z*13);p.setXYZ(i,x*k,y*k,z*k)}blob.computeVertexNormals()}
 function trees(g,list){const f=new THREE.InstancedMesh(blob,M.fol,list.length*7),t=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.16,1,10),M.trunk,list.length),o=new THREE.Object3D(),c=new THREE.Color();let q=11,n=0;const R=()=>(q=q*16807%2147483647)/2147483647;list.forEach(([x,z,s,y=0],i)=>{const h=s*(1.5+R()*.6);o.position.set(x,y+h/2,z);o.rotation.set(0,0,0);o.scale.set(s,h,s);o.updateMatrix();t.setMatrixAt(i,o.matrix);const hue=.25+R()*.06,l=.17+R()*.09;for(let k=0;k<7;k++){const a=k*2.4+R(),d=k?s*(.55+R()*.35):0;o.position.set(x+Math.cos(a)*d,y+h+s*(k?.1+R()*1.1:.7),z+Math.sin(a)*d);o.rotation.set(R()*3,R()*3,0);o.scale.setScalar(s*(k?.5+R()*.3:.95));o.updateMatrix();f.setMatrixAt(n,o.matrix);f.setColorAt(n++,c.setHSL(hue,.45,l+(R()-.4)*.06))}});f.castShadow=t.castShadow=f.receiveShadow=true;g.add(f,t)}
-function make(){if(room){sc.remove(room);st.forEach(s=>s.tex.dispose())}room=new THREE.Group();sc.add(room);
+let roof=null;
+function make(){if(room){sc.remove(room);st.forEach(s=>{s.tex.dispose();s.nameM.map.dispose()})}room=new THREE.Group();sc.add(room);
  /* amphitheatre: curved rows that rise towards the back, all facing the stage */
  const n=workers.length,per=[];for(let left=Math.max(n,1),k=0;left>0;k++){const c=Math.min(left,3+k*2);per.push(c);left-=c}if(per.length<2)per.push(0);
- const cz=3.6,R0=6.6,GAP=4.7,RISE=1.05,SP=.94,rows=per.length,Rl=R0+(rows-1)*GAP,Ro=Rl+2.2,w=2*(Ro*Math.sin(SP)+1.5),zb=cz-Ro-1,zf=cz+4.8,d=zf-zb;dim={w,d,h:CEIL,zb,zf,cz,rows};const zm=(zb+zf)/2;
+ const cz=3.6,R0=6.6,GAP=4.7,RISE=1.3,SP=.94,rows=per.length,Rl=R0+(rows-1)*GAP,Ro=Rl+2.2,w=2*(Ro*Math.sin(SP)+1.5),zb=cz-Ro-1,zf=cz+4.8,d=zf-zb;dim={w,d,h:CEIL,zb,zf,cz,rows};const zm=(zb+zf)/2;
  add(room,new THREE.CircleGeometry(150,64),M.grass,0,-.24,0,false).rotation.x=-1.5708;add(room,new THREE.BoxGeometry(w+5,.2,d+5),M.stone,0,-.13,zm,false);add(room,new THREE.BoxGeometry(w,.2,d),M.floor,0,-.1,zm,false);
  for(let k=0;k<rows;k++){const R=R0+k*GAP,h=.22+k*RISE;add(room,sector(R-1.75,Ro,SP,k?RISE:.22),M.riser,0,k?h-RISE:0,cz);add(room,sector(R-1.75,k<rows-1?R+GAP-2.6:Ro,SP,.03),M.oak,0,h,cz,false);add(room,arcLed(R-1.74,SP),LED,0,h+.036,cz);
   if(k){const b=h-RISE/2;add(room,sector(R-2.6,R-1.75,SP,RISE/2),M.riser,0,h-RISE,cz);add(room,sector(R-2.64,R-1.75,SP,.05),M.oak,0,b,cz);add(room,arcLed(R-2.62,SP),LED,0,b+.056,cz);
@@ -221,17 +231,17 @@ function make(){if(room){sc.remove(room);st.forEach(s=>s.tex.dispose())}room=new
  for(let i=0;i<=nx;i++)post(-w/2+i*w/nx,zb);for(let i=1;i<=nz;i++)for(const s of[-1,1])post(s*w/2,zb+i*d/nz);
  for(const y of[.05,2.9,CEIL]){add(room,box(w,.08,.12),M.frame,0,y,zb);for(const s of[-1,1])add(room,box(.12,.08,d),M.frame,s*w/2,y,zm)}
  add(room,new THREE.PlaneGeometry(w,CEIL),glass,0,CEIL/2,zb,false);for(const s of[-1,1])add(room,new THREE.PlaneGeometry(d,CEIL),glass,s*w/2,CEIL/2,zm,false).rotation.y=1.5708;
- for(let i=0;i<=nx;i++)add(room,box(.16,.42,d+.8),M.oak,-w/2+i*w/nx,CEIL+.22,zm);for(const z of[zb,zf])add(room,box(w+.6,.3,.2),M.oak,0,CEIL+.16,z);
- for(let i=0;i<4;i++){const z=zb+2.6+i*(d-5)/3;add(room,box(w*.8,.05,.08),LED,0,CEIL-.35,z)}
+ roof=new THREE.Group();room.add(roof);for(let i=0;i<=nx;i++)add(roof,box(.16,.42,d+.8),M.oak,-w/2+i*w/nx,CEIL+.22,zm);for(const z of[zb,zf])add(roof,box(w+.6,.3,.2),M.oak,0,CEIL+.16,z);
+ for(let i=0;i<4;i++){const z=zb+2.6+i*(d-5)/3;add(roof,box(w*.8,.05,.08),LED,0,CEIL-.35,z)}
  /* sign and week board hang by the back glass */
- const zs=zb+.9,by=.22+(rows-1)*RISE+5.1;add(room,new THREE.PlaneGeometry(6.6,1.29),signM,-w*.235,by,zs);const bx=w*.22;add(room,box(4.7,2.98,.08,.03),M.black,bx,by-.1,zs);add(room,new THREE.PlaneGeometry(4.55,2.84),boardM,bx,by-.1,zs+.05);dim.board=[bx,by-.1,zs];for(const s of[-1,1])if(CEIL>by+1.4)add(room,cyl(.012,.012,CEIL-by-1.35,6),M.black,bx+s*1.8,(CEIL+by+1.35)/2,zs);
+ const zs=zb+.9,by=.22+(rows-1)*RISE+4.6;add(room,new THREE.PlaneGeometry(6.6,1.29),signM,-w*.235,by,zs);const bx=w*.22;add(room,box(4.7,2.98,.08,.03),M.black,bx,by-.1,zs);add(room,new THREE.PlaneGeometry(4.55,2.84),boardM,bx,by-.1,zs+.05);dim.board=[bx,by-.1,zs];for(const s of[-1,1])if(CEIL>by+1.4)add(room,cyl(.012,.012,CEIL-by-1.35,6),M.black,bx+s*1.8,(CEIL+by+1.35)/2,zs);
  let i=0;st=[];per.forEach((c,k)=>{const R=R0+k*GAP,step=c>1?Math.min(k?.44:.6,1.62/(c-1)):0;for(let j=0;j<c&&i<n;j++,i++){const a=(j-(c-1)/2)*step,s=station(workers[i],i,Math.sin(a)*R,cz-Math.cos(a)*R,.25+k*RISE,a);room.add(s.g);st.push(s)}});
  /* stage */
  {const g=new THREE.Group();g.position.set(0,0,cz+1.6);add(g,cyl(2.7,2.7,.05,64),M.oak,0,.025,0);add(g,cyl(2.1,2.1,.03,64),M.pot,0,.06,0);
   for(const s of[-1,1]){const q=new THREE.Group();q.position.x=s*1.15;q.rotation.y=-s*1.15;add(q,box(1.9,.3,.8,.12),M.sofa,0,.34,0);add(q,box(1.9,.5,.22,.1),M.sofa,0,.58,-.36);add(q,box(.4,.34,.14,.06),M.desk,.5,.62,-.18);g.add(q)}
   add(g,cyl(.45,.45,.05,40),M.slat,0,.42,.15);add(g,cyl(.05,.18,.36),M.black,0,.22,.15);add(g,cyl(.045,.035,.09),M.paper,.14,.49,.1);room.add(g)}
  /* greenery inside and out */
- const T=[];for(const s of[-1,1]){const x=s*(w/2-1.5),z=cz+.4;add(room,cyl(.75,.6,.8,32),M.pot,x,.4,z);T.push([x,z,.95,.6]);for(let k=0;k<rows;k++){const R=R0+k*GAP,a=s*(SP-.09);if(Math.abs(Math.sin(a)*R)<w/2-.4){const p=new THREE.Group();p.position.y=.25+k*RISE;plant(p,Math.sin(a)*R,cz-Math.cos(a)*R,1.7);room.add(p)}}plant(room,s*(w/2-.9),zf-4.6,1.8)}
+ const T=[];for(const s of[-1,1]){const x=s*(w/2-1.5),z=cz+.4;add(room,cyl(.75,.6,.8,32),M.pot,x,.4,z);T.push([x,z,.95,.6]);for(let k=0;k<rows;k++){const R=R0+k*GAP+1.35,a=s*(SP-.06);if(Math.abs(Math.sin(a)*R)<w/2-.4){const p=new THREE.Group();p.position.y=.25+k*RISE;plant(p,Math.sin(a)*R,cz-Math.cos(a)*R,1.4);room.add(p)}}plant(room,s*(w/2-.9),zf-4.6,1.8)}
  let q=5;const rn=()=>(q=q*16807%2147483647)/2147483647;for(let k=0;k<17;k++)T.push([(k-8)*(w+18)/16+rn()*1.6,zb-3.4-rn()*3,1.5+rn()*.9]);for(let k=0;k<15;k++)T.push([(k-7)*4.4+rn()*2,zb-10-rn()*6,2.3+rn()*1.2]);for(const s of[-1,1])for(let k=0;k<7;k++)T.push([s*(w/2+3.6+rn()*4),zb+k*(cz-zb-1)/6,1.3+rn()*.9]);trees(room,T);
  const hedge=[];for(let k=0;k<26;k++)hedge.push([(k-12.5)*(w+4)/25,zb-1.7,.5+rn()*.2]);{const f=new THREE.InstancedMesh(blob,M.leaf,hedge.length),o=new THREE.Object3D();hedge.forEach(([x,z,s],k)=>{o.position.set(x,.15,z);o.scale.set(s*1.3,s*1.2,s);o.rotation.y=k;o.updateMatrix();f.setMatrixAt(k,o.matrix)});f.receiveShadow=true;room.add(f)}
  pts[0].position.set(-w*.24,4.6,cz-R0+1);pts[1].position.set(w*.24,4.6,cz-R0+1);pts[2].position.set(-w*.3,1,zb-2.4);pts[3].position.set(w*.3,1,zb-2.4);
@@ -242,12 +252,13 @@ function states(){st.forEach(s=>{const w=W(s.id);if(!w)return;s.s=stat(w)[0];s.l
 /* camera */
 let fly=null,dirty=true,cw=0,ch=0;
 function shot(v){const{w,d,h,zb,zf,cz}=dim,t=Math.tan(cam.fov*Math.PI/360);
- if(v.startsWith('desk:')){const s=st.find(s=>s.id===v.slice(5));if(s){const L=(x,y,z)=>V(x,y,z).applyAxisAngle(V(0,1,0),-s.a).add(V(s.x,s.y,s.z)),o=cw>900?.95:0;return[L(-1.2+o,2.3,4.7),L(o,cw>900?1.3:.75,0)]}}
- if(v==='above')return[V(0,Math.max(w*1.04/(2*t*cam.aspect),d*1.04/(2*t))+4,(zb+zf)/2+.05),V(0,0,(zb+zf)/2)];
+ if(v.startsWith('desk:')){const s=st.find(s=>s.id===v.slice(5));if(s){const L=(x,y,z)=>V(x,y,z).applyAxisAngle(V(0,1,0),-s.a).add(V(s.x,s.y,s.z)),o=cw>900?.95:0;return[L(-1.2+o,2.3,5.2),L(o,cw>900?1:.6,0)]}}
+ if(v==='above'){/* tilted, so the nameplates can be read */const D=Math.max(w*.8/(2*t*cam.aspect),d*.8/(2*t))+3;return[V(0,.8,.6).multiplyScalar(D).add(V(0,1,-2.6)),V(0,1,-2.6)]}
  if(v==='walk')return[V(w*.3,1.75,zf+3.4),V(-w*.1,2.5,zb+3)];
  if(v==='wall')return[V(dim.board[0]+.8,dim.board[1]+.2,dim.board[2]+Math.max(6,3/(t*cam.aspect))),V(...dim.board)];
  if(v==='stage')return[V(0,2.5,cz+5.2/Math.min(1,cam.aspect*.75)),V(0,2.15,zb+4)];
- const D=Math.max(w*(cam.aspect<1.3?.62:.84)/(2*t*cam.aspect),(cam.aspect<1.3?h*.55:h+.5)/(2*t))+d*.2;return[V(cam.aspect<1.3?.12:.27,.2,.94).normalize().multiplyScalar(D).add(V(0,2,0)),V(0,cam.aspect<1.3?2.4:3.3,-1)]}
+ /* overview: close enough to read the desks, high enough to see over the front row */
+ const ph=cam.aspect<1.3,D=Math.max(w*(ph?.6:.52)/(2*t*cam.aspect),(ph?h*.55:h*.8)/(2*t))+d*.2;return[V(ph?0:.06,.46,.94).normalize().multiplyScalar(D).add(V(0,2.9,-2)),V(0,ph?2.4:2.9,-2.6)]}
 function go(v,snap){view=v;const[p,t]=shot(v);ctl.maxDistance=Math.max(60,p.length()*1.4);if(snap||still){cam.position.copy(p);ctl.target.copy(t);fly=null}else fly={a:cam.position.clone(),b:p,c:ctl.target.clone(),d:t,t:0};dirty=true;marks()}
 const v3=V(0,0,0);function labels(){const b=$('desks').children;st.forEach((s,i)=>{const e=b[i];if(!e)return;v3.set(s.x-Math.sin(s.a)*1.6,s.y+.1,s.z+Math.cos(s.a)*1.6).project(cam);const on=v3.z<1&&Math.abs(v3.x)<1.05&&Math.abs(v3.y)<1.05;e.style.visibility=on?'visible':'hidden';e.style.transform=`translate(-50%,-50%) translate(${((v3.x+1)/2*cw).toFixed(1)}px,${((1-v3.y)/2*ch).toFixed(1)}px)`})}
 function resize(){const a=el.clientWidth,b=el.clientHeight;if(!a||!b||(a===cw&&b===ch))return;const first=!cw;cw=a;ch=b;rd.setSize(a,b,false);cam.aspect=a/b;cam.updateProjectionMatrix();if(!ctl.moved||first)go(view,true);dirty=true}
@@ -257,15 +268,16 @@ let last=0,spin=false,sp=0;function frame(now){requestAnimationFrame(frame);cons
  if(fly){fly.t=Math.min(1,fly.t+dt/1.1);const k=1-(1-fly.t)**3;cam.position.lerpVectors(fly.a,fly.b,k);ctl.target.lerpVectors(fly.c,fly.d,k);if(fly.t===1)fly=null;dirty=true}
  if(spin&&!fly){const a=Math.sin(sp+=dt*.16)*.8,o=cam.position.clone().sub(ctl.target),y=o.y,R=Math.hypot(o.x,o.z);cam.position.set(ctl.target.x+Math.sin(a)*R,ctl.target.y+y,ctl.target.z+Math.cos(a)*R);dirty=true}ctl.update();if(still&&!dirty)return;dirty=false;const t=now/1000;
  if(!still)st.forEach((s,i)=>{const p=s.p,o=i*1.7;s.be.rotation.set(Math.sin(t*.7+o)*.05,0,Math.sin(t*.5+o*1.3)*.09);p.g.position.y=Math.sin(t*1.6+o)*.004;if(s.s==='doing'){p.l.position.y=Math.max(0,Math.sin(t*11+o))*.018;p.r.position.y=Math.max(0,Math.sin(t*11+o+2))*.018;p.hd.rotation.set(.12,.32+Math.sin(t*.5+o)*.08,0);s.pool.opacity=.26+Math.sin(t*2+o)*.08}else if(s.s==='review'){p.up.rotation.z=Math.sin(t*4+o)*.05;p.hd.rotation.set(-.05,.2,0);s.pool.opacity=.34+Math.sin(t*4)*.12}else p.hd.rotation.set(0,Math.sin(t*.4+o)*.45,0)});
+ roof.visible=cam.position.y<CEIL-.6;/* no beams in the way when looking in from above */
  rd.render(sc,cam);labels()}
 let dn=null;const rc=new THREE.Raycaster();$('cv').addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
 const pick=e=>{const r=$('cv').getBoundingClientRect();rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);return rc.intersectObjects(st.map(s=>s.hit))[0]?.object.userData.id};
 $('cv').addEventListener('pointerup',e=>{if(dn&&Math.hypot(e.clientX-dn[0],e.clientY-dn[1])<6){const id=pick(e);if(id)visit(id)}dn=null});
-$('cv').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons)$('cv').style.cursor=pick(e)?'pointer':'grab'});
+$('cv').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons){const w=W(pick(e));$('cv').style.cursor=w?'pointer':'grab';$('cv').title=w?`${w.name}, ${w.role}: ${stat(w)[1]}`:''}});
 const zoom=k=>{const o=cam.position.clone().sub(ctl.target).multiplyScalar(k);const L=Math.min(ctl.maxDistance,Math.max(ctl.minDistance,o.length()));fly={a:cam.position.clone(),b:ctl.target.clone().add(o.setLength(L)),c:ctl.target.clone(),d:ctl.target.clone(),t:still?1:.3};dirty=true};
-function sync(){const s=JSON.stringify(workers.map(w=>[w.id,w.role,w.look]));if(s!==sig){const n=st.length;sig=s;make();setMood();if(n!==st.length||!cw)ctl.moved||go(view,true)}resize();states();board()}
+function sync(){const s=JSON.stringify(workers.map(w=>[w.id,w.name,w.role,w.look]));if(s!==sig){const n=st.length;sig=s;make();setMood();if(n!==st.length||!cw)ctl.moved||go(view,true)}resize();states();board()}
 sync();setMood();resize();ctl.update();rd.render(sc,cam);labels();requestAnimationFrame(frame);
-document.fonts?.load('150px "Bebas Neue"').then(()=>{sign();board();dirty=true}).catch(()=>{});
+Promise.all([document.fonts?.load('150px "Bebas Neue"'),document.fonts?.load('700 80px Manrope')]).then(()=>{sign();board();st.forEach(s=>{const w=W(s.id);if(w){s.nameM.map.dispose();s.nameM.map=plate(w)}});dirty=true}).catch(()=>{});
 return{sync,board:()=>{board();dirty=true},go:v=>{ctl.moved=false;go(v)},mood:()=>setMood(),zoom,spin:()=>{spin=!spin;const o=cam.position.clone().sub(ctl.target);sp=Math.asin(Math.max(-1,Math.min(1,Math.atan2(o.x,o.z)/.8)));dirty=true;return spin}}}
 function marks(){document.documentElement.dataset.office=mood;$('pro').textContent=mood==='pro'?'Back to daylight':'Pro hours';$('pro').setAttribute('aria-pressed',mood==='pro');document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===view));document.querySelectorAll('[data-mood]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mood===mood))}
 function visit(id){three?.go('desk:'+id);openDesk(W(id))}
