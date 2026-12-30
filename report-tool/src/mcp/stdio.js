@@ -44,6 +44,10 @@ const remote = {
   sendRecap: (input) => call('POST', '/api/recap/send', input),
   planReport: (input) => call('PUT', '/api/report-plan', input),
   getReportSettings: (company) => call('GET', `/api/report-settings/${company}`),
+  getOffice: () => call('GET', '/api/office'),
+  saveOfficeWorker: (input) => call('POST', '/api/office/save', { ...input, kind: 'worker' }),
+  saveOfficeTask: (input) => call('POST', '/api/office/save', { ...input, kind: 'task' }),
+  saveOfficeHandbook: (input) => call('POST', '/api/office/save', { ...input, kind: 'handbook' }),
   updateReportSettings: (company, input) => call('PUT', `/api/report-settings/${company}`, input),
 }
 
