@@ -17,7 +17,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { config } from './config.js'
 import * as service from './service.js'
 import { InputError } from './service.js'
-import { emailLogo, renderHtml, reportOpts, sendReport } from './email.js'
+import { buildReports, emailLogo, renderCombinedHtml, renderHtml, reportOpts, sendReport } from './email.js'
 import * as reportAdmin from './report-admin.js'
 import { SECTIONS } from './settings.js'
 import { describeSchedule, startScheduler } from './scheduler.js'
@@ -57,6 +57,17 @@ const reportQuery = (q) => ({
   sections: q.sections ? q.sections.split(',').filter(Boolean) : undefined,
 })
 const reportFromQuery = (q, company = q.company) => service.buildReport(q.date ?? q.week, company, reportQuery(q))
+
+/** E-mail preview; dates=a,b puts several periods into one e-mail, in that order */
+async function previewHtml(q) {
+  const dates = (q.dates ?? '').split(',').filter(Boolean)
+  if (dates.length > 1) {
+    const reports = await buildReports(dates.slice(0, 6), q.company || 'wattstone', reportQuery(q))
+    return renderCombinedHtml(reports, { logoSrc: emailLogo(reports[0].company) })
+  }
+  const report = await reportFromQuery(q, q.company || 'wattstone')
+  return renderHtml(report, { logoSrc: emailLogo(report.company) })
+}
 
 const isEmailList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string' && x.includes('@'))
 
@@ -272,8 +283,7 @@ async function route(req, res) {
 
   if (m === 'GET' && (p === '/' || p === '/embed')) return send(res, 200, dashboardFor(session, perms), 'text/html; charset=utf-8')
   if (m === 'GET' && p === '/preview') {
-    const report = await reportFromQuery(q, q.company || 'wattstone')
-    return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
+    return send(res, 200, await previewHtml(q), 'text/html; charset=utf-8')
   }
 
   // "What's going on" recap for the boss (last N days, sent by hand)
@@ -298,6 +308,7 @@ async function route(req, res) {
   if (m === 'POST' && p === '/api/report/send') {
     const { company, week, date, to, ...rest } = await readBody(req)
     if (to !== undefined && !isEmailList(to)) throw new InputError('to must be a list of e-mail addresses')
+    if (rest.dates !== undefined && !(Array.isArray(rest.dates) && rest.dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))) throw new InputError('dates must be a list of YYYY-MM-DD dates')
     return send(res, 200, await sendReport({ ...rest, company, date: date ?? week, to, kind: 'manual' }))
   }
   const rs = p.match(/^\/api\/report-settings\/([a-z]+)$/)
@@ -417,8 +428,7 @@ async function routeReadOnly(p, q, res, session = null) {
   }
   if (p === '/') return send(res, 200, READONLY_DASHBOARD, 'text/html; charset=utf-8')
   if (p === '/preview') {
-    const report = await reportFromQuery(q, q.company || 'wattstone')
-    return send(res, 200, renderHtml(report, { logoSrc: emailLogo(report.company) }), 'text/html; charset=utf-8')
+    return send(res, 200, await previewHtml(q), 'text/html; charset=utf-8')
   }
   if (p === '/api/report') return send(res, 200, await reportFromQuery(q))
   if (p === '/api/sections') return send(res, 200, SECTIONS)

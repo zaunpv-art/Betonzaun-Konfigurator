@@ -222,9 +222,10 @@ export function createMcpServer(backend) {
     description: 'E-mail a report now – only when the user asks for it. Same options as get_report. Without "to" it goes ' +
       'to the company\'s recipients from the report settings (Wattstone GmbH: bm@wattstone.de, Betonga GmbH: ' +
       'bm@betonga.de by default). For the regular scheduled e-mail, use plan_report instead.',
-    inputSchema: { ...REPORT_SHAPE, to: z.array(z.string().email()).optional() },
+    inputSchema: { ...REPORT_SHAPE, to: z.array(z.string().email()).optional(),
+      dates: z.array(DATE).min(2).max(6).optional().describe('Several periods in ONE e-mail, in this order (e.g. last week, then this week): one day in each week / month') },
     annotations: { destructiveHint: false, openWorldHint: true },
-  }, wrap(({ company, date, to, ...rest }) => backend.sendReport({ company, date, to, ...rest })))
+  }, wrap(({ company, date, dates, to, ...rest }) => backend.sendReport({ company, date, dates, to, ...rest })))
 
   const RECAP_SHAPE = {
     days: z.number().int().min(1).max(92).optional().describe('The last N days including today (1 = today, default)'),

@@ -128,6 +128,25 @@ export function missingItems(r) {
 
 /** logoSrc: 'cid:…' when sent (embedded), a URL for the browser preview; banner: HTML (or a function returning it) shown first */
 export function renderHtml(r, { logoSrc, banner = '' } = {}) {
+  const b = reportBlocks(r, { logoSrc })
+  return shell(subject(r), b.logoSrc, r, [{ ...b, banner }], b.link)
+}
+
+/** Several reports of one company in one e-mail, one after the other (e.g. last week, then this week) */
+export function renderCombinedHtml(reports, { logoSrc } = {}) {
+  const blocks = reports.map((r) => reportBlocks(r, { logoSrc }))
+  const last = reports.at(-1)
+  return shell(combinedSubject(reports), blocks[0].logoSrc, last, blocks, blocks.at(-1).link)
+}
+
+export const combinedSubject = (reports) => {
+  const r = reports[0]
+  const labels = reports.map((x) => (x.period?.label ?? x.week.label).replace(/ \/ \d{4}$/, ''))
+  const year = (reports.at(-1).period?.label ?? '').match(/\/ (\d{4})$/)?.[1]
+  return `${r.company_name} ${reportName(r)} ${labels.join(' + ')}${year ? ' / ' + year : ''}`
+}
+
+function reportBlocks(r, { logoSrc } = {}) {
   C = { ...(THEMES[r.company] ?? THEMES.wattstone), ...STATUS_COLORS }
   FONT = C.font
   PREV = prevName(r)
@@ -282,8 +301,21 @@ export function renderHtml(r, { logoSrc, banner = '' } = {}) {
   const kind = r.period?.kind ?? 'week'
   const [big, rest] = kind === 'week' ? [r.week.label.split(' / ')[0], `/ ${r.week.label.split(' / ')[1] ?? ''}`]
     : kind === 'month' ? [r.period.label.split(' ')[0], r.period.label.split(' ')[1]] : [r.period.label, '']
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(subject(r))}</title></head>
-<body style="margin:0;background:${C.bg};font-family:${FONT};color:${C.text}">
+  const heading = `<h1 style="font-family:${C.head};font-size:${kind === 'custom' ? 24 : 30}px;font-weight:800;margin:20px 0 2px;color:#fff;letter-spacing:-.02em">${esc(big)} ${rest ? `<span style="color:${C.accent}">${esc(rest)}</span>` : ''}</h1>
+  <div style="font-size:14px;color:${C.dim}">${esc(r.company_name)} · ${esc(r.period?.range ?? r.week.range)}</div>`
+  return { heading, body: parts.join('\n'), link, logoSrc, theme: C, font: FONT }
+}
+
+/** The e-mail frame: logo bar, then each block (heading + body), the live-view button and the footer */
+function shell(title, logoSrc, r, blocks, link) {
+  C = blocks[0].theme
+  const sections = blocks.map((b, i) => `${i ? `<tr><td style="background:${C.ink};padding:4px 28px 18px">${b.heading}</td></tr>` : ''}
+<tr><td style="padding:22px 28px 8px">
+  ${typeof b.banner === 'function' ? b.banner() : b.banner ?? ''}
+  ${b.body}
+</td></tr>`).join('\n')
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title></head>
+<body style="margin:0;background:${C.bg};font-family:${blocks[0].font};color:${C.text}">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="max-width:640px;background:#fff;border-radius:14px;overflow:hidden">
 <tr><td style="background:${C.ink};padding:22px 28px">
@@ -291,13 +323,9 @@ export function renderHtml(r, { logoSrc, banner = '' } = {}) {
     <td><img src="${esc(logoSrc)}" alt="${esc(r.company_name)}" height="${C.logoHeight}" style="height:${C.logoHeight}px;display:block;border:0"></td>
     <td align="right"><span style="display:inline-block;background:${C.badge};color:${C.onBadge};font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px">${esc(cap(reportName(r)))}</span></td>
   </tr></table>
-  <h1 style="font-family:${C.head};font-size:${kind === 'custom' ? 24 : 30}px;font-weight:800;margin:20px 0 2px;color:#fff;letter-spacing:-.02em">${esc(big)} ${rest ? `<span style="color:${C.accent}">${esc(rest)}</span>` : ''}</h1>
-  <div style="font-size:14px;color:${C.dim}">${esc(r.company_name)} · ${esc(r.period?.range ?? r.week.range)}</div>
+  ${blocks[0].heading}
 </td></tr>
-<tr><td style="padding:22px 28px 8px">
-  ${typeof banner === 'function' ? banner() : banner}
-  ${parts.join('\n')}
-</td></tr>
+${sections}
 <tr><td style="padding:16px 28px 28px">
   <a href="${esc(link)}" style="display:inline-block;background:${C.button};color:${C.onButton};font-weight:800;font-size:14px;text-decoration:none;border-radius:${C.radius}px;padding:12px 20px">Open live view →</a>
 </td></tr>
@@ -390,7 +418,8 @@ export const reportOpts = (o = {}) => ({
  * (custom needs start and end). to: other recipients (default: the company's settings).
  * kind 'scheduled' / 'scheduled_month' are recorded so the scheduler never sends twice.
  */
-export async function sendReport({ company, week, date, to, kind = 'manual', ...rest } = {}) {
+export async function sendReport({ company, week, date, dates, to, kind = 'manual', ...rest } = {}) {
+  if (Array.isArray(dates) && dates.length > 1) return sendCombinedReport({ company, dates, to, kind, ...rest })
   const report = await buildReport(date ?? week, company, reportOpts(rest)) // checks company
   const settings = getSettings(report.company)
   const recipients = to?.length ? to : settings.recipients
@@ -407,6 +436,31 @@ export async function sendReport({ company, week, date, to, kind = 'manual', ...
   getDb().prepare('INSERT INTO reports (company, week_start, period_kind, period_end, kind, recipients, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(report.company, report.period.start, report.period.kind, report.period.end, kind, recipients.join(', '), JSON.stringify(report))
   return { company: report.company, week: report.period, period: report.period, recipients, messageId: info.messageId }
+}
+
+/** Build the reports for several periods (in the given order), e.g. last week and this week */
+export const buildReports = (dates, company, opts) => Promise.all(dates.map((d) => buildReport(d, company, opts)))
+
+/** Several periods in one e-mail, each with its own heading, one after the other */
+async function sendCombinedReport({ company, dates, to, kind, ...rest }) {
+  if (dates.length > 6) throw new Error('At most 6 periods in one e-mail')
+  const reports = await buildReports(dates, company, reportOpts(rest))
+  const first = reports[0]
+  const settings = getSettings(first.company)
+  const recipients = to?.length ? to : settings.recipients
+  if (!recipients.length) throw new Error(`No recipients for ${first.company_name}: set them in the report settings or pass "to"`)
+  const info = await getTransport().sendMail({
+    from: config.smtp.from,
+    to: recipients,
+    cc: to?.length || !settings.cc.length ? undefined : settings.cc,
+    subject: combinedSubject(reports),
+    text: reports.map(renderText).join('\n\n' + '─'.repeat(40) + '\n\n'),
+    html: renderCombinedHtml(reports, { logoSrc: 'cid:logo@report' }),
+    attachments: [logoAttachment(first.company)],
+  })
+  const ins = getDb().prepare('INSERT INTO reports (company, week_start, period_kind, period_end, kind, recipients, data) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  for (const r of reports) ins.run(r.company, r.period.start, r.period.kind, r.period.end, kind, recipients.join(', '), JSON.stringify(r))
+  return { company: first.company, periods: reports.map((r) => r.period), period: first.period, recipients, messageId: info.messageId }
 }
 
 /** The reminder before a scheduled report: the report as it looks now, with what's missing on top */

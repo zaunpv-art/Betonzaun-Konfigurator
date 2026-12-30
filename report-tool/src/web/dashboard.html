@@ -425,6 +425,7 @@
       <button id="next" title="Next">→</button></span>
     <span id="rangePick" hidden><input type="date" id="fromPick" aria-label="From"> – <input type="date" id="toPick" aria-label="To"></span>
     <label title="Only projects and steps – no sales or ad figures"><input type="checkbox" id="tasksOnly"> Tasks only</label>
+    <label id="twoWeeksLbl" title="One e-mail with the week before first, then this week – each with its own figures and projects"><input type="checkbox" id="twoWeeks"> Include the week before (one e-mail)</label>
   </div>
 
   <div class="plan">
@@ -1187,6 +1188,7 @@ let period = ['week', 'month', 'custom'].includes(params.get('period')) ? params
 let week = params.get('week') || shift(iso(new Date()), -7) // any day in the week / month shown
 let range = { from: params.get('start') || shift(iso(new Date()), -14), to: params.get('end') || iso(new Date()) }
 let tasksOnly = params.get('tasks_only') === 'true'
+let twoWeeks = false
 let current = null // the report on screen
 let settings = null // the company's report settings
 
@@ -1203,6 +1205,7 @@ function reportQuery() {
   const q = new URLSearchParams({ company: reportCompany, period })
   if (period === 'custom') { q.set('start', range.from); q.set('end', range.to) } else q.set('date', week)
   if (tasksOnly) q.set('tasks_only', 'true')
+  if (twoWeeks && period === 'week') q.set('dates', [shift(week, -7), week].join(','))
   return q
 }
 $('prev').onclick = () => go(period === 'month' ? shiftMonth(week, -1) : shift(week, -7))
@@ -1219,6 +1222,7 @@ $('fromPick').onchange = $('toPick').onchange = () => {
   range = { from: $('fromPick').value, to: $('toPick').value }; remember(); loadReport()
 }
 $('tasksOnly').onchange = (e) => { tasksOnly = e.target.checked; remember(); loadReport() }
+$('twoWeeks').onchange = (e) => { twoWeeks = e.target.checked }
 $('previewBtn').onclick = () => window.open(`${BASE}preview?${reportQuery()}`, '_blank')
 const recipientsOf = (co) => (co === reportCompany && settings ? settings.recipients : status?.reports?.[co]?.recipients) ?? []
 function showRecipients() {
@@ -1228,9 +1232,12 @@ function showRecipients() {
 }
 $('sendBtn').onclick = async () => {
   const to = recipientsOf(reportCompany).join(', ') || 'the configured recipients'
-  if (!confirm(`${TABS[reportCompany].name}: send the report "${current?.period.label}" to ${to} now?`)) return
+  const both = twoWeeks && period === 'week'
+  const what = both ? `the week before and "${current?.period.label}" in one e-mail` : `the report "${current?.period.label}"`
+  if (!confirm(`${TABS[reportCompany].name}: send ${what} to ${to} now?`)) return
   $('sendBtn').disabled = true
   const q = Object.fromEntries(reportQuery())
+  if (q.dates) q.dates = q.dates.split(',')
   try {
     const r = await api('POST', 'api/report/send', { ...q, tasks_only: tasksOnly })
     toast(`Sent to ${r.recipients.join(', ')}`)
@@ -1342,6 +1349,7 @@ function render(r) {
   document.querySelectorAll('#periodSeg button').forEach((b) => b.classList.toggle('on', b.dataset.period === r.period.kind))
   $('stepPick').hidden = r.period.kind === 'custom'
   $('rangePick').hidden = r.period.kind !== 'custom'
+  $('twoWeeksLbl').hidden = r.period.kind !== 'week'
   $('weekPick').value = r.period.start
   $('fromPick').value = range.from; $('toPick').value = range.to
   $('tasksOnly').checked = tasksOnly
