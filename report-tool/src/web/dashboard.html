@@ -129,6 +129,9 @@
   .subnav a.active { color: var(--ink); border-color: var(--accent); }
   .subnav #subInfo { margin-left: auto; font-size: 12px; }
   body.embed .subnav { display: none; }
+  body.office { height: 100dvh; display: flex; flex-direction: column; }
+  #view-office { display: block; width: 100%; flex: 1; min-height: 420px; border: 0; }
+  #view-office[hidden], main[hidden] { display: none; }
   .tabs a { text-decoration: none; color: var(--muted); font-weight: 700; padding: 6px 12px; border-radius: 999px; }
   .tabs a.active { background: var(--ink); color: var(--on-ink); }
   .view[hidden] { display: none; }
@@ -346,6 +349,7 @@
     <a href="#betonga" data-tab="betonga">Betonga GmbH</a>
     <a href="#recap" data-tab="recap" id="recapTab" class="ownersonly">What's going on</a>
     <a href="#people" data-tab="people" id="peopleTab" hidden>People</a>
+    <a href="#office" data-tab="office" id="officeTab" hidden>Office</a>
   </nav>
 </div></div>
 <div class="subnav" id="subnav"><div class="in">
@@ -353,6 +357,9 @@
   <a id="subBericht">Reports</a>
   <span class="muted" id="subInfo"></span>
 </div></div>
+
+<!-- ═══════════════ Agent office (owners only; its own page in a frame) ═══════════════ -->
+<iframe id="view-office" title="Agent office" hidden></iframe>
 
 <main>
 <!-- ═══════════════ Projects ═══════════════ -->
@@ -698,6 +705,11 @@ function showTab() {
   if (tab === 'projekte') tab = 'alle'
   if (tab === 'bericht') { tab = 'wattstone'; sub = 'bericht' }
   if (tab === 'betonzaun') tab = 'betonga'
+  const office = tab === 'office'
+  $('view-office').hidden = !office
+  document.querySelector('main').hidden = office
+  document.body.classList.toggle('office', office)
+  if (office) return showOffice()
   if (tab === 'people') return showPeople()
   if (tab === 'recap') return showRecap()
   $('view-people').hidden = true
@@ -1454,6 +1466,16 @@ async function loadReport() {
   finally { document.body.classList.remove('loading') }
 }
 
+// ═══════════════ Agent office ═══════════════
+function showOffice() {
+  document.querySelectorAll('.tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === 'office'))
+  document.body.dataset.theme = 'neutral'
+  $('subnav').hidden = true
+  $('topbarText').textContent = 'Agent office'
+  document.title = 'Office · Projects & reports'
+  if (!$('view-office').src) $('view-office').src = `${BASE}office`
+}
+
 // ═══════════════ People ═══════════════
 let people = null
 async function showPeople() {
@@ -1583,6 +1605,7 @@ Promise.all([api('GET', 'api/catalog'), api('GET', 'api/status')]).then(([cat, s
     $('whoami').innerHTML = `${esc(s.user.name)}${s.user.role === 'owner' ? ' (owner)' : viewer ? ' (viewer)' : ''} · <a href="logout">Sign out</a>`
   }
   $('peopleTab').hidden = !s.user || !can('people')
+  $('officeTab').hidden = s.readOnly || !can('people')
   showRecipients()
   $('fCompany').innerHTML = cat.companies.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')
   $('fTopic').innerHTML = '<option value="">– choose topic –</option>' + cat.topics.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join('')
