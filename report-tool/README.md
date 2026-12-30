@@ -86,6 +86,14 @@ which you can edit before saving) or a template. Through the Claude connector
 Claude always splits a new task itself, no key needed for that.
 
 
+## Agent office
+
+The **Office** tab (owners only) shows the AI workers in a 3D office with their task board. Add tasks, approve
+finished work or send it back, and edit a worker's standing instructions by clicking a desk. The workers do not run
+on their own: ask Claude for a worker by name; through the connector it reads the office (`get_office`), works by
+that worker's instructions and updates the board (`save_office_task`). Page: `src/web/office.html`, data and rules:
+`src/office.js`. Worker instructions and tasks live in the database, not in this repository.
+
 ## Where the numbers come from
 
 | Figure | Live source (if configured) | Otherwise |

@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { channelLabel } from '../channels.js'
 import { COMPANIES, REPORT_COMPANIES, TOPICS, TEMPLATES } from '../catalog.js'
 import { SECTIONS, SECTION_IDS } from '../settings.js'
+import { OFFICE_STATUSES } from '../office.js'
 
 /** Tool arguments → buildReport options */
 const reportOpts = (o = {}) => ({
@@ -49,6 +50,8 @@ export function createMcpServer(backend) {
         'should be in the next report, save it with plan_report (highlights, sections, intro, projects). ' +
         'so figures, costs and updates always name the company; ask if it is unclear. ' +
         'For a quick progress update to the boss ("what\'s going on", "recap of the last 2 days") use get_recap / send_recap. ' +
+        'The user also has an agent office (Office tab): AI workers with a role, and their task board. When the user names a worker ' +
+        'or asks about the office or agents, call get_office first and work in that worker\'s role. ' +
         'Look up ids with list_tasks / get_task; never guess them. Dates are YYYY-MM-DD, money in EUR. ' +
         'Write titles, steps, notes and summaries in English (the user does not speak German); keep German product and brand names.',
     },
@@ -298,6 +301,42 @@ export function createMcpServer(backend) {
       }).optional(),
     },
   }, wrap(({ company, ...rest }) => backend.updateReportSettings(company, rest)))
+
+  server.registerTool('get_office', {
+    title: 'Agent office',
+    description: 'The user\'s agent office: the AI workers (name, role, notes = standing instructions), their tasks and the ' +
+      'handbook all workers follow. To work as a worker: follow its notes and the handbook, set the task to doing with ' +
+      'save_office_task, do the work, then set it to review with a short result. Only the user approves (done).',
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  }, wrap(() => backend.getOffice()))
+
+  server.registerTool('save_office_task', {
+    title: 'Add or change an office task',
+    description: 'Add a task to a worker\'s desk (without id) or change one (with its id from get_office; only the fields given ' +
+      'change). status: todo, doing, review = waiting for the user\'s decision, done = only after the user approved it.',
+    inputSchema: {
+      id: z.string().optional(), title: z.string().optional(), details: z.string().optional(),
+      worker: z.string().optional().describe('Worker id from get_office'), due: z.union([DATE, z.literal('')]).optional(),
+      status: z.enum(OFFICE_STATUSES).optional(), result: z.string().optional().describe('What came out, shown to the user for approval'),
+      link: z.string().optional().describe('https link to the work'), created: z.number().optional().describe('Only when moving an existing task: sort order'),
+    },
+  }, wrap((args) => backend.saveOfficeTask(args)))
+
+  server.registerTool('save_office_worker', {
+    title: 'Add or change an office worker',
+    description: 'Hire a worker (without id) or change one – only when the user asks. notes are the standing instructions.',
+    inputSchema: {
+      id: z.string().optional(), name: z.string().optional(), role: z.string().optional(), notes: z.string().optional(),
+      look: z.number().int().min(0).optional().describe('Character number'), created: z.number().optional().describe('Desk order'),
+    },
+  }, wrap((args) => backend.saveOfficeWorker(args)))
+
+  server.registerTool('save_office_handbook', {
+    title: 'Change the office handbook',
+    description: 'Replace the rules every worker follows – only when the user asks.',
+    inputSchema: { text: z.string().min(1) },
+  }, wrap((args) => backend.saveOfficeHandbook(args)))
 
   return server
 }

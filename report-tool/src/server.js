@@ -28,6 +28,7 @@ import { exchangeTicket, launchUrl, makeSession, readSession, sameOrigin, sessio
 import { ALL, listPeople, permsFor, recordSignIn, updatePerson } from './people.js'
 import * as files from './files.js'
 import * as recap from './recap.js'
+import * as office from './office.js'
 
 const DASHBOARD = readFileSync(new URL('./web/dashboard.html', import.meta.url), 'utf8')
 // Public: the logo has to load without a login (e-mail clients, login prompt)
@@ -39,8 +40,13 @@ const ASSETS = {
   '/logo-betonga-light.png': readFileSync(new URL('./web/logo-betonga-light.png', import.meta.url)),
   '/logo-betonga.svg': readFileSync(new URL('./web/logo-betonga.svg', import.meta.url)),
 }
+// The agent office: owners only. Its 3D library and fonts are served from here, not from other sites
+const OFFICE = readFileSync(new URL('./web/office.html', import.meta.url), 'utf8')
+const OFFICE_ASSETS = Object.fromEntries(['three.min.js', 'OrbitControls.js', 'RoundedBoxGeometry.js', 'bebas.woff2', 'manrope.woff2']
+  .map((f) => [`/office-assets/${f}`, readFileSync(new URL(`./web/office-assets/${f}`, import.meta.url))]))
 const backend = {
   ...service, ...reportAdmin, sendReport,
+  getOffice: office.getOffice, saveOfficeWorker: office.saveOfficeWorker, saveOfficeTask: office.saveOfficeTask, saveOfficeHandbook: office.saveOfficeHandbook,
   getRecap: (o) => ({ ...recap.buildRecap(o), default_to: recap.recapRecipients(), last: recap.lastRecap(o.company && o.company !== 'all' ? o.company : '') }),
   sendRecap: recap.sendRecap,
 }
@@ -127,6 +133,7 @@ const PERM_TEXT = {
  * Anything not listed is for owners only.
  */
 function required(m, p, session) {
+  if (p === '/office' || p.startsWith('/api/office')) return 'people' // the agent office is for owners
   if (m === 'GET' || m === 'HEAD') return p.startsWith('/api/people') ? 'people' : null
   if (p === '/api/tasks' || p === '/api/breakdown') return 'create'
   if (/^\/api\/tasks\/\d+\/comments$/.test(p)) return 'comment'
@@ -194,6 +201,11 @@ async function route(req, res) {
     return res.end(ASSETS[p])
   }
 
+  if (req.method === 'GET' && Object.hasOwn(OFFICE_ASSETS, p)) {
+    res.writeHead(200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'font/woff2', 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' })
+    return res.end(OFFICE_ASSETS[p])
+  }
+
   // Read-only view for the boss: /view/<VIEW_TOKEN>/…, GET only, no login
   const view = url.pathname.match(/^\/view\/([^/]+)(\/.*)?$/)
   if (view) {
@@ -242,6 +254,7 @@ async function route(req, res) {
   if (session && req.method !== 'GET' && !sameOrigin(req)) return send(res, 403, { error: 'Cross-site request blocked' })
   if (session) {
     const need = required(req.method, p, session)
+    if (need && !perms.includes(need) && p === '/office') return send(res, 403, page('No access', 'Only owners of this workspace can open the agent office.'), 'text/html; charset=utf-8')
     if (need && !perms.includes(need)) return send(res, 403, { error: `You are not allowed to do this (${PERM_TEXT[need]}). Ask the owner of the workspace.` })
   }
 
@@ -324,6 +337,20 @@ async function route(req, res) {
   if (m === 'GET' && p === '/api/people') return send(res, 200, listPeople())
   const person = p.match(/^\/api\/people\/([^/]+)$/)
   if (person && m === 'PUT') return send(res, 200, updatePerson(decodeURIComponent(person[1]), await readBody(req)))
+
+  // Agent office (owners only, checked above)
+  if (m === 'GET' && p === '/office') return send(res, 200, OFFICE, 'text/html; charset=utf-8')
+  if (m === 'GET' && p === '/api/office') return send(res, 200, office.getOffice())
+  const desk = p.match(/^\/api\/office\/(workers|tasks|meta)\/([\w-]+)$/)
+  if (desk && (m === 'PUT' || m === 'PATCH')) return send(res, 200, office.putOffice(desk[1], desk[2], await readBody(req), { merge: m === 'PATCH' }))
+  if (desk && m === 'DELETE') return send(res, 200, office.deleteOffice(desk[1], desk[2]))
+  if (m === 'POST' && p === '/api/office/save') {
+    // Add-or-change by id, as the Claude tools do it (used by the stdio bridge)
+    const { kind, ...input } = await readBody(req)
+    const save = { worker: office.saveOfficeWorker, task: office.saveOfficeTask, handbook: office.saveOfficeHandbook }
+    if (!Object.hasOwn(save, String(kind))) throw new InputError('kind must be worker, task or handbook')
+    return send(res, 200, save[kind](input))
+  }
 
   // Files on projects: the body is the file itself, its name in X-Filename
   const taskFiles = p.match(/^\/api\/tasks\/(\d+)\/files$/)

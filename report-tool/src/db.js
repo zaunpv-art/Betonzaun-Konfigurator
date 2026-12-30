@@ -13,6 +13,7 @@
  * report_plans     what Claude/you decided for one upcoming report: sections, highlights, intro
  * reminders    reminder e-mails already sent (one per upcoming report)
  * people       who signed in through the intranet and what they may do here
+ * office       the agent office: workers, their tasks and the handbook (one JSON document each)
  * files        files attached to projects (the bytes live next to the database)
  */
 import { DatabaseSync } from 'node:sqlite'
@@ -166,6 +167,14 @@ export function getDb() {
       subject    TEXT NOT NULL DEFAULT '',
       data       TEXT NOT NULL DEFAULT '{}',
       sent_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS office (
+      kind       TEXT NOT NULL,
+      id         TEXT NOT NULL,
+      data       TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (kind, id)
     );
 
     CREATE INDEX IF NOT EXISTS idx_files_task       ON files(task_id);
